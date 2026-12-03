@@ -1,0 +1,35 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
+import {SignEvaluation} from '../src/pages/practice/Practice.jsx';
+vi.mock('../src/lib/live-landmarker',()=>({createLiveLandmarker:vi.fn(async()=>({close:vi.fn()})),clearStaleOverlay:vi.fn()}));
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
+it('shows corrections only inside the camera and hides them on loss of tracking or evaluation end',async()=>{
+ Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});
+ vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();
+ vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({clearRect:vi.fn()});
+ let socket;
+ class Socket { static OPEN=1; constructor(){socket=this;this.readyState=1;this.send=vi.fn();this.close=vi.fn();} }
+ vi.stubGlobal('WebSocket',Socket);
+ const {container}=render(<SignEvaluation evaluationKind="beginner" targetId="FS0801" word="1" />);
+ expect(container.querySelector('.camera-feedback')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'평가 시작'}));
+ await waitFor(()=>expect(socket).toBeTruthy());
+ act(()=>socket.onopen());
+ const receive=msg=>act(()=>socket.onmessage({data:JSON.stringify(msg)}));
+ receive({type:'ready'});
+ const correction={status:'correction_needed',feedback:['검지 손가락을 더 펴세요.']};
+ const normal={status:'within_reference',feedback:['뚜렷한 손 모양 교정 사항이 없습니다.']};
+ receive({type:'prediction',result:'RETRY',posture:normal});
+ expect(container.querySelector('.camera-feedback')).toBeNull();
+ expect(screen.queryByText(normal.feedback[0])).toBeNull();
+ receive({type:'prediction',result:'RETRY',posture:correction});
+ expect(container.querySelector('.landmark-preview .camera-feedback').textContent).toBe(correction.feedback[0]);
+ expect(container.querySelector('.evaluation-result').textContent).not.toContain(correction.feedback[0]);
+ receive({type:'prediction',result:'RETRY',posture:normal});
+ expect(container.querySelector('.camera-feedback')).toBeTruthy();
+ receive({type:'prediction',result:'CAPTURE_ERROR',posture:null});
+ expect(container.querySelector('.camera-feedback')).toBeNull();
+ receive({type:'prediction',result:'RETRY',posture:correction});
+ receive({type:'final',result:'RETRY',posture:correction});
+ expect(container.querySelector('.camera-feedback')).toBeNull();
+});

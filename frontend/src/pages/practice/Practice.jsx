@@ -1,3 +1,4 @@
+import { createPostureFeedback } from '../../lib/posture-feedback.js';
 import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
 import { createLiveLandmarker, clearStaleOverlay } from '../../lib/live-landmarker';
@@ -22,6 +23,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   const overlay = useRef(null);
   const [landmarks, setLandmarks] = useState(null);
   const [captureFeedback, setCaptureFeedback] = useState(null);
+  const [postureFeedback, setPostureFeedback] = useState(null);
   const session = useRef(null);
   const measurementLog = useRef(null);
   const [measurements, setMeasurements] = useState(null);
@@ -46,6 +48,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     clearTimeout(s.timer);
     clearTimeout(s.deadline);
     clearTimeout(s.watchdog);
+    clearInterval(s.feedbackTimer);
+    s.postureFeedback?.clear();
     s.stream?.getTracks().forEach(track => track.stop());
     s.ws?.close();
     if (session.current === s) {
@@ -54,6 +58,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       setActive(false);
       setPreparingNext(false);
       setCaptureFeedback(null);
+      setPostureFeedback(null);
     }
   }
   useEffect(() => () => cleanup(session.current), []);
@@ -67,6 +72,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       return;
     }
     s.stopping = true;
+    clearInterval(s.feedbackTimer);
+    s.postureFeedback?.clear();
+    setCaptureFeedback(null);
+    setPostureFeedback(null);
     clearTimeout(s.timer);
     clearTimeout(s.watchdog);
     s.stream?.getTracks().forEach(track => track.stop());
@@ -82,6 +91,9 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     if (session.current || unsupportedBeginner) return;
     const s = { closed: false, stopping: false, inFlight: 0, ready: false, lastSentAt: -Infinity };
     s.captureFeedback = createCaptureFeedback();
+    s.postureFeedback = createPostureFeedback();
+    setPostureFeedback(null);
+    s.feedbackTimer = setInterval(() => setPostureFeedback(s.postureFeedback.current(performance.now())), 100);
     s.needsBothHands = evaluationKind === 'sentence' && ['SEN0009', 'SEN0011'].includes(target);
     session.current = s;
     setCaptureFeedback(null);
@@ -137,6 +149,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             drawLandmarks(overlay.current, v, frame);
             s.lastDrawnAt = timestamp;
           }
+          if (evaluationKind === 'beginner' && frame.right_hand.length !== 21) {
+            s.postureFeedback.clear();
+            setPostureFeedback(null);
+          }
           const guidance = s.captureFeedback(frame, s.needsBothHands, timestamp);
           if ((guidance?.id || null) !== s.feedbackId) {
             s.feedbackId = guidance?.id || null;
@@ -189,6 +205,9 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
         } else if (msg.type === 'prediction' || msg.type === 'final') {
           msg.server_revision ||= s.serverRevision;
           setResult(msg);
+          if (evaluationKind === 'beginner') {
+            setPostureFeedback(s.postureFeedback.update(msg.posture, performance.now()));
+          }
           if (msg.recognized_words?.includes('운전')) s.needsBothHands = false;
           if (msg.type === 'final') {
             setStatus('평가 완료');
@@ -255,13 +274,13 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       <div className="landmark-preview">
         <video ref={video} autoPlay muted playsInline />
         <canvas ref={overlay} aria-hidden="true" />
+        {active && evaluationKind !== 'word' && (captureFeedback || postureFeedback) && (
+          <div className="camera-feedback" role="status" aria-live="polite" aria-atomic="true">
+            {captureFeedback?.message || postureFeedback?.message}
+          </div>
+        )}
       </div>
       <section className="evaluation-result" aria-live="polite">
-        {active && evaluationKind !== 'word' && <aside className="capture-feedback" role="status">
-          <strong>실시간 피드백</strong>
-          <p>{captureFeedback?.message || (evaluationKind === 'beginner' ? result?.posture?.feedback?.[0] : null) || '손 전체가 카메라에 보이도록 표현해 주세요.'}</p>
-          <small>{evaluationKind === 'beginner' ? '목표 숫자의 손가락 각도를 기준 수형과 비교한 참고 안내입니다.' : '손 검출·화면 위치와 운전 구간의 주먹 모양을 확인합니다. 수형 안내는 참고용입니다.'}</small>
-        </aside>}
         {result ? <>
           <h2>{evaluationKind === 'word' ? (result.type === 'final' ? (result.result === 'PASS' ? '평가 결과 · 통과' : '평가 결과 · 실패') : '학습 진행') : `${result.type === 'final' ? '최종' : '진행 중'}: ${result.result === 'EXPERIMENTAL' ? '연습 결과' : result.result}`}</h2>
           {['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
@@ -286,7 +305,6 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <small>AI 평가 결과입니다. 종료 사유와 함께 설문 결과에 기록해 주세요.</small>
           </div>}
           {evaluationKind !== 'word' && <p>{result.feedback}</p>}
-          {evaluationKind === 'beginner' && !active && result.posture?.feedback?.[0] && <p>수형 안내 · {result.posture.feedback[0]}</p>}
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
             <p>인식한 순서 · {result.recognized_words.join(' → ')}</p>
           )}

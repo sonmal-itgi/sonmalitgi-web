@@ -41,7 +41,7 @@ it.each(['PASS','FAIL'])('shows a final middle result and export for %s', result
 });
 it('shows beginner finger correction and consecutive progress separately from recognition',()=>{
  render(<SignEvaluation evaluationKind="beginner" targetId="NUM0011" word="11" initialResult={{type:'final',result:'RETRY',confidence:.7,stable_count:1,stable_required:3,posture:{feedback:['검지 손가락을 더 펴세요.']}}} />);
- expect(screen.getByText('수형 안내 · 검지 손가락을 더 펴세요.')).toBeTruthy();
+ expect(screen.queryByText('수형 안내 · 검지 손가락을 더 펴세요.')).toBeNull();
  expect(screen.getByText('1/3')).toBeTruthy();
  expect(screen.getByRole('button',{name:'평가 시작'}).disabled).toBe(false);
 });
