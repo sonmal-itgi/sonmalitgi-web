@@ -39,10 +39,13 @@ export function landmarkFrame(result, timestamp) {
   for (let i = 0; i < (result.landmarks?.length || 0); i++) {
     const label = result.handedness[i]?.[0];
     if (!label && !bodySides?.[i]) continue;
-    // Keep Tasks HandLandmarker handedness. CSS mirrors only the preview,
-    // so coordinates and hand labels retain the camera input convention.
-    const key = bodySides?.[i] || (label?.categoryName === 'Left' ? 'left_hand'
-      : label?.categoryName === 'Right' ? 'right_hand' : null);
+    // Tasks의 입력 영상을 실제 반전하면 handedness도 반대로 나온다.
+    // 초급은 mirror 좌표를 유지하고 슬롯만 해부학적 좌우(학습용 Solutions 기준)로 복원한다.
+    // 중급은 pose 손목 매핑, 고급은 기존 Tasks 레이블을 그대로 사용한다.
+    const side = result.mirrored
+      ? ({ Left: 'Right', Right: 'Left' }[label?.categoryName]) : label?.categoryName;
+    const key = bodySides?.[i] || (side === 'Left' ? 'left_hand'
+      : side === 'Right' ? 'right_hand' : null);
     const score = label?.score ?? 1;
     if (!key || score <= scores[key]) continue;
     scores[key] = score;
