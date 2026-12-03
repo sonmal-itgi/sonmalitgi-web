@@ -28,3 +28,9 @@ test('intermediate body schema assigns both hands by pose wrists even with dupli
   assert.equal(result.left_hand[0].x,.8);
   assert.equal(result.right_hand[0].x,.2);
 });
+test('beginner preserves mirrored MediaPipe hand labels and coordinates with explicit schema', () => {
+ const result=landmarkFrame({mirrored:true,landmarks:[hand(.7)],handedness:[[{categoryName:'Right',score:.99}]]},1);
+ assert.equal(result.schema,'mediapipe-hands-mirror-v1');
+ assert.equal(result.right_hand[0].x,.7);
+ assert.deepEqual(result.left_hand,[]);
+});

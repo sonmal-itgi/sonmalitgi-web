@@ -54,11 +54,13 @@ const expressions = {
     },
     {
       "word": "11",
+      "aiTargetId": "NUM0011",
       "contentId": null,
       "description": "숫자 11 표현을 연습해요."
     },
     {
       "word": "12",
+      "aiTargetId": "NUM0012",
       "contentId": null,
       "description": "숫자 12 표현을 연습해요."
     }

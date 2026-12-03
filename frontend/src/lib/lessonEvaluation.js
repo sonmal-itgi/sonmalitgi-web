@@ -6,10 +6,12 @@ export function referenceVideoUrl(expression, videoBase = '') {
 }
 
 // This is a UI progression rule, not server verification of an AI result.
+export const evaluationTarget = expression => expression.aiTargetId ?? expression.contentId;
+
 export function canAdvanceExpression(expression, watched, result) {
-  return Boolean(watched && expression.contentId
+  return Boolean(watched && evaluationTarget(expression)
     && result?.type === 'final' && result.result === 'PASS'
-    && result.target_id === expression.contentId
-    && result.predicted_id === expression.contentId
+    && result.target_id === evaluationTarget(expression)
+    && result.predicted_id === evaluationTarget(expression)
     && result.model_mode && result.model_mode !== 'demo');
 }

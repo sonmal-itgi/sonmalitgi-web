@@ -1,3 +1,4 @@
+import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
 import { createLiveLandmarker, clearStaleOverlay } from '../../lib/live-landmarker';
 import { createCaptureFeedback } from '../../lib/capture-feedback';
@@ -10,8 +11,10 @@ const WORD_WS_URL = import.meta.env.VITE_WORD_AI_WS_URL || 'ws://localhost:8000/
 const INTERMEDIATE_WS_URL = import.meta.env.VITE_INTERMEDIATE_AI_WS_URL || WORD_WS_URL;
 const WS_URL = import.meta.env.VITE_AI_WS_URL || 'ws://localhost:8000/ws/v1/evaluate';
 
+const BEGINNER_WS_URL = import.meta.env.VITE_BEGINNER_AI_WS_URL || WS_URL.replace(/\/ws\/v1\/evaluate\/?$/, '/ws/v1/beginner/evaluate');
+
 const expressionById = new Map(Object.values(lessons).flatMap(({ expressions }) =>
-  expressions.filter(({ contentId }) => contentId).map(({ contentId, word }) => [contentId, word]),
+  expressions.filter(evaluationTarget).map(expression => [evaluationTarget(expression), expression.word]),
 ));
 
 export function SignEvaluation({ evaluationKind, targetId, word, embedded = false, initialResult = null, onAttemptStart, onFinal }) {
@@ -27,6 +30,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   const [preparingNext, setPreparingNext] = useState(false);
   const [manualTarget, setTarget] = useState('FS0824');
   const target = targetId === undefined ? manualTarget : (targetId || '');
+  const unsupportedBeginner = evaluationKind === 'beginner' && !/^(FS080[1-9]|FS0810|NUM001[12])$/.test(target);
   const [status, setStatus] = useState(initialResult ? '이 표현의 이전 평가 결과입니다. 다시 평가할 수 있어요.' : '시작하면 카메라와 서버에 연결합니다.');
   const [result, setResult] = useState(initialResult);
   const [mode, setMode] = useState(initialResult?.model_mode || null);
@@ -75,7 +79,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   }
 
   async function start() {
-    if (session.current) return;
+    if (session.current || unsupportedBeginner) return;
     const s = { closed: false, stopping: false, inFlight: 0, ready: false, lastSentAt: -Infinity };
     s.captureFeedback = createCaptureFeedback();
     s.needsBothHands = evaluationKind === 'sentence' && ['SEN0009', 'SEN0011'].includes(target);
@@ -106,10 +110,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       video.current.srcObject = stream;
       await video.current.play();
       if (s.closed) return;
-      const landmarker = await createLiveLandmarker({ body: evaluationKind === 'word' });
+      const landmarker = await createLiveLandmarker({ body: evaluationKind === 'word', mirror: evaluationKind === 'beginner' });
       if (s.closed) { landmarker.close(); return; }
       s.landmarker = landmarker;
-      const ws = new WebSocket(evaluationKind === 'word' ? INTERMEDIATE_WS_URL : evaluationKind ? WORD_WS_URL : WS_URL);
+      const ws = new WebSocket(evaluationKind === 'beginner' ? BEGINNER_WS_URL : evaluationKind === 'word' ? INTERMEDIATE_WS_URL : evaluationKind ? WORD_WS_URL : WS_URL);
       s.ws = ws;
       s.watchdog = setTimeout(() => {
         cleanup(s);
@@ -235,6 +239,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
 
   return <section className={`ai-practice${embedded ? " ai-practice-embedded" : ""}`} aria-label="수어 평가">
     <h2>{word ? `‘${word}’ 수어 평가` : "한국수어 준실시간 평가"}</h2>
+    {unsupportedBeginner && <p className="notice">현재 초급 모델은 숫자 1~12만 지원해요. 인원 수 표현의 AI 평가는 준비 중입니다.</p>}
+    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">숫자 1~12를 오른손으로 표현해 주세요. 거울 화면에 보이는 대로 따라 하면 됩니다. 자세 교정은 참고용이며 전체 수어의 정확성을 보장하지 않습니다.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
       <p>문장을 처음부터 끝까지 표현하세요. 목표 수어가 3회 연속 인식되면 자동으로 통과합니다. 동작을 세 번 반복할 필요는 없습니다.</p>
@@ -253,12 +259,12 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       <section className="evaluation-result" aria-live="polite">
         {active && evaluationKind !== 'word' && <aside className="capture-feedback" role="status">
           <strong>실시간 피드백</strong>
-          <p>{captureFeedback?.message || '손 전체가 카메라에 보이도록 표현해 주세요.'}</p>
-          <small>손 검출·화면 위치와 운전 구간의 주먹 모양을 확인합니다. 수형 안내는 참고용입니다.</small>
+          <p>{captureFeedback?.message || (evaluationKind === 'beginner' ? result?.posture?.feedback?.[0] : null) || '손 전체가 카메라에 보이도록 표현해 주세요.'}</p>
+          <small>{evaluationKind === 'beginner' ? '목표 숫자의 손가락 각도를 기준 수형과 비교한 참고 안내입니다.' : '손 검출·화면 위치와 운전 구간의 주먹 모양을 확인합니다. 수형 안내는 참고용입니다.'}</small>
         </aside>}
         {result ? <>
           <h2>{evaluationKind === 'word' ? (result.type === 'final' ? (result.result === 'PASS' ? '평가 결과 · 통과' : '평가 결과 · 실패') : '학습 진행') : `${result.type === 'final' ? '최종' : '진행 중'}: ${result.result === 'EXPERIMENTAL' ? '연습 결과' : result.result}`}</h2>
-          {evaluationKind === 'sentence' && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
+          {['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
               <p>{expressionById.get(result.stable_target) || result.stable_target || '목표 수어'} · 연속 인식 <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
@@ -280,6 +286,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <small>AI 평가 결과입니다. 종료 사유와 함께 설문 결과에 기록해 주세요.</small>
           </div>}
           {evaluationKind !== 'word' && <p>{result.feedback}</p>}
+          {evaluationKind === 'beginner' && !active && result.posture?.feedback?.[0] && <p>수형 안내 · {result.posture.feedback[0]}</p>}
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
             <p>인식한 순서 · {result.recognized_words.join(' → ')}</p>
           )}
@@ -293,7 +300,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     </div>
     {evaluationKind !== 'word' && landmarks && <p>검출된 점 · 왼손 {landmarks.left_hand.length} · 오른손 {landmarks.right_hand.length}</p>}
     <div className="buttons">
-      <button onClick={start} disabled={active || !target.trim()}>평가 시작</button>
+      <button onClick={start} disabled={active || !target.trim() || unsupportedBeginner}>평가 시작</button>
       {evaluationKind === 'word' && <button
         disabled={!active || !result?.waiting_for_reset || preparingNext}
         onClick={() => {

@@ -39,3 +39,14 @@ it.each(['PASS','FAIL'])('shows a final middle result and export for %s', result
  expect(screen.getByRole('button',{name:'평가 결과 CSV 저장'})).toBeTruthy();
  expect(screen.getByText(result==='PASS'?'종료 사유 · 2회 인정 완료':'종료 사유 · 제한 시간 내 2회 미달')).toBeTruthy();
 });
+it('shows beginner finger correction and consecutive progress separately from recognition',()=>{
+ render(<SignEvaluation evaluationKind="beginner" targetId="NUM0011" word="11" initialResult={{type:'final',result:'RETRY',confidence:.7,stable_count:1,stable_required:3,posture:{feedback:['검지 손가락을 더 펴세요.']}}} />);
+ expect(screen.getByText('수형 안내 · 검지 손가락을 더 펴세요.')).toBeTruthy();
+ expect(screen.getByText('1/3')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'평가 시작'}).disabled).toBe(false);
+});
+it('does not present unsupported person counts as number recognition',()=>{
+ render(<SignEvaluation evaluationKind="beginner" targetId="FS0822" word="1명" />);
+ expect(screen.getByRole('button',{name:'평가 시작'}).disabled).toBe(true);
+ expect(screen.getByText(/인원 수 표현의 AI 평가는 준비 중/)).toBeTruthy();
+});

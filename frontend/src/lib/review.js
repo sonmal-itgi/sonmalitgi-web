@@ -1,12 +1,13 @@
+import { evaluationTarget } from './lessonEvaluation.js';
 import { lessons } from '../data/curriculum.js';
 import { lessonLink, resumeLessonStep } from './progress.js';
 
 // Intermediate, uncertain, capture-error, mismatched, and demo outputs are not mistakes.
 export function reviewOutcome(expression, result) {
-  if (!expression?.contentId || result?.type !== 'final' || !result.model_mode || result.model_mode === 'demo'
-    || result.target_id !== expression.contentId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.attempt_id || '')) return null;
+  if ((!expression || !evaluationTarget(expression)) || result?.type !== 'final' || !result.model_mode || result.model_mode === 'demo'
+    || result.target_id !== evaluationTarget(expression) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.attempt_id || '')) return null;
   if (result.result === 'FAIL') return 'FAIL';
-  return result.result === 'PASS' && result.predicted_id === expression.contentId ? 'PASS' : null;
+  return result.result === 'PASS' && result.predicted_id === evaluationTarget(expression) ? 'PASS' : null;
 }
 export function reviewLessonLink(unitId, index, phase = 'video') {
   return `${lessonLink(unitId)}&expression=${index}&phase=${phase}&review=1`;
@@ -33,7 +34,7 @@ export function createReviewService(client) {
       const outcome = reviewOutcome(expression, result);
       if (!outcome) return null;
       const { data, error } = await api().rpc('record_review_result', {
-        p_unit_id: unitId, p_expression_index: index, p_target_id: expression.contentId,
+        p_unit_id: unitId, p_expression_index: index, p_target_id: evaluationTarget(expression),
         p_attempt_id: result.attempt_id, p_result: outcome, p_feedback: String(result.feedback || '').slice(0, 500),
       });
       if (error) throw new Error('오답노트를 저장하지 못했습니다. 다시 저장해주세요.');

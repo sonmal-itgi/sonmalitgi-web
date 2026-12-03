@@ -8,7 +8,7 @@ async function createLandmarker(delegate, modelUrl) {
     minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5,
   });
 }
-let model, poseModel, lastPoseAt = -Infinity, poseLandmarks = [];
+let mirror = false, mirrorCanvas, model, poseModel, lastPoseAt = -Infinity, poseLandmarks = [];
 async function createPose(delegate) {
   const files = await Vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm');
   return Vision.PoseLandmarker.createFromOptions(files, {
@@ -18,6 +18,7 @@ async function createPose(delegate) {
 }
 self.onmessage = async ({ data }) => {
   if (data.type === 'init') {
+    mirror = Boolean(data.mirror);
     try {
       try { model = await createLandmarker('GPU', data.modelUrl); }
       catch { model = await createLandmarker('CPU', data.modelUrl); }
@@ -31,7 +32,17 @@ self.onmessage = async ({ data }) => {
   }
   if (data.type === 'frame') {
     try {
-      const result = model.detectForVideo(data.bitmap, data.timestamp);
+      let input = data.bitmap;
+      if (mirror) {
+        if (!mirrorCanvas || mirrorCanvas.width !== data.bitmap.width || mirrorCanvas.height !== data.bitmap.height)
+          mirrorCanvas = new OffscreenCanvas(data.bitmap.width, data.bitmap.height);
+        const ctx = mirrorCanvas.getContext('2d');
+        ctx.setTransform(-1, 0, 0, 1, mirrorCanvas.width, 0);
+        ctx.drawImage(data.bitmap, 0, 0);
+        input = mirrorCanvas;
+      }
+      const result = model.detectForVideo(input, data.timestamp);
+      if (mirror) result.mirrored = true;
       if (poseModel) {
         if (data.timestamp - lastPoseAt >= 125) {
           poseLandmarks = poseModel.detectForVideo(data.bitmap, data.timestamp).landmarks;

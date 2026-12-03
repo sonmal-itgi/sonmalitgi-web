@@ -16,3 +16,13 @@ test('another expression result cannot unlock current expression', () => {
   const result = { type: 'final', result: 'PASS', model_mode: 'model', target_id: 'FS0802', predicted_id: 'FS0802' };
   assert.equal(canAdvanceExpression(lessons[1].expressions[0], true, result), false);
 });
+
+test('11 and 12 use independent AI IDs while original dictionary IDs stay unmapped', () => {
+ for (const index of [10,11]) {
+  const e=lessons[1].expressions[index];
+  assert.equal(e.contentId,null);
+  const r={type:'final',result:'PASS',target_id:e.aiTargetId,predicted_id:e.aiTargetId,model_mode:'beginner-v9-feedback-v4'};
+  assert.equal(canAdvanceExpression(e,true,r),true);
+  assert.equal(canAdvanceExpression(e,false,r),false);
+ }
+});

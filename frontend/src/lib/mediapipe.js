@@ -19,7 +19,7 @@ export async function createLandmarker() {
 
 export function landmarkFrame(result, timestamp) {
   const frame = {
-    type: 'landmarks', schema: 'mediapipe-hands-v1', timestamp_ms: timestamp,
+    type: 'landmarks', schema: result.mirrored ? 'mediapipe-hands-mirror-v1' : 'mediapipe-hands-v1', timestamp_ms: timestamp,
     left_hand: [], right_hand: [],
   };
   const scores = { left_hand: -1, right_hand: -1 };
@@ -56,6 +56,7 @@ export function drawLandmarks(canvas, video, frame) {
   canvas.width = video.videoWidth;
   canvas.height = video.videoHeight;
   const ctx = canvas.getContext('2d');
+  const displayX = x => (frame.schema === 'mediapipe-hands-mirror-v1' ? 1 - x : x) * canvas.width;
   const groups = [
     [frame.left_hand, HandLandmarker.HAND_CONNECTIONS, '#ffcb61'],
     [frame.right_hand, HandLandmarker.HAND_CONNECTIONS, '#79baff'],
@@ -66,12 +67,12 @@ export function drawLandmarks(canvas, video, frame) {
     for (const { start, end } of connections) {
       const a = points[start], b = points[end];
       if (!a || !b || a.visibility < .5 || b.visibility < .5) continue;
-      ctx.beginPath(); ctx.moveTo(a.x * canvas.width, a.y * canvas.height);
-      ctx.lineTo(b.x * canvas.width, b.y * canvas.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(displayX(a.x), a.y * canvas.height);
+      ctx.lineTo(displayX(b.x), b.y * canvas.height); ctx.stroke();
     }
     for (const p of points) {
       if (p.visibility < .5) continue;
-      ctx.beginPath(); ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(displayX(p.x), p.y * canvas.height, 3, 0, Math.PI * 2); ctx.fill();
     }
   }
 }

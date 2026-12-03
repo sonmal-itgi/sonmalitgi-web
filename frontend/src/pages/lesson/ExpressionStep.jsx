@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SignEvaluation } from '../practice/Practice.jsx';
-import { referenceVideoUrl } from '../../lib/lessonEvaluation.js';
+import { referenceVideoUrl, evaluationTarget } from '../../lib/lessonEvaluation.js';
 
 import { dictionarySentenceVideos, dictionarySignSource, dictionarySignVideos, unavailableSentenceWords } from '../../data/dictionarySignVideos.js';
 
@@ -27,7 +27,7 @@ export default function ExpressionStep({ levelId, expression, index, total, phas
   const resumePlayback = useRef(false);
   const completedClips = useRef(new Set());
   const evaluationKind = UNIT5_MODEL_IDS.has(expression.contentId)
-    ? 'sentence' : levelId === 'intermediate' ? 'word' : undefined;
+    ? 'sentence' : levelId === 'intermediate' ? 'word' : levelId === 'beginner' ? 'beginner' : undefined;
   const clips = dictionarySentenceVideos[expression.contentId];
   const unavailableWord = unavailableSentenceWords[expression.contentId];
   const modelNotice = clips?.find(clip => clip.modelNotice)?.modelNotice;
@@ -180,7 +180,7 @@ export default function ExpressionStep({ levelId, expression, index, total, phas
       <p className="lesson-progress-text">{watched ? (unavailableWord ? '제공된 단어 시청 완료 · 다시 볼 수 있어요.' : '시청 완료 · 다시 볼 수 있어요.') : dictionaryVideo && videoError
         ? '원본 페이지에서 시청한 뒤 시청 완료를 표시해 주세요.'
         : clips ? '모든 구성 단어 영상을 끝까지 보면 시청 완료로 표시돼요.' : '영상이 끝나면 시청 완료로 표시돼요.'}</p>
-    </> : <SignEvaluation embedded evaluationKind={evaluationKind} word={expression.word} targetId={expression.contentId ?? null}
+    </> : <SignEvaluation embedded evaluationKind={evaluationKind} word={expression.word} targetId={evaluationTarget(expression) ?? null}
       initialResult={result} onAttemptStart={onAttemptStart} onFinal={onFinal} />}
   </div>;
 }

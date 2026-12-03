@@ -13,7 +13,7 @@ vi.mock('../src/data/curriculum.js', async (original) => {
   lessons[1].expressions.forEach((expression, index) => {
     if (index < 10) return;
     expression.videoUrl = `/test-only/${index}.mp4`;
-    expression.contentId ||= `TEST_ONLY_${index}`;
+    expression.contentId ||= `NUM${String(index + 1).padStart(4, '0')}`;
   });
   return { ...data, lessons };
 });
@@ -79,7 +79,7 @@ describe('유닛 전체 영상 후 표현별 평가', () => {
     await screen.findByRole('heading', { name: '숫자 기초' });
     await watchVideos(container);
     for (let index = 0; index < 12; index++) {
-      const target = index < 10 ? `FS08${String(index + 1).padStart(2, '0')}` : `TEST_ONLY_${index}`;
+      const target = index < 10 ? `FS08${String(index + 1).padStart(2, '0')}` : `NUM${String(index + 1).padStart(4, '0')}`;
       expect(screen.getByTestId('evaluation').getAttribute('data-target')).toBe(target);
       fireEvent.click(screen.getByRole('button', { name: '모델 통과' }));
       if (index < 11) await nextEvaluation();
