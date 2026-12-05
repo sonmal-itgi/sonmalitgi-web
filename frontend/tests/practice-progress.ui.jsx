@@ -35,8 +35,8 @@ it.each(['WORD1290','WORD1201','WORD1589','WORD1191','WORD1185','WORD1342','WORD
 });
 it.each(['PASS','FAIL'])('shows a final middle result and export for %s', result => {
  render(<SignEvaluation evaluationKind="word" targetId="WORD1191" word="좋다" initialResult={{type:'final',result,success_count:result==='PASS'?2:1,success_required:2,evaluation_seconds:result==='PASS'?8:20,termination_reason:result==='PASS'?'passed':'time_limit',finished_at:'2026-11-27T13:00:00Z'}} />);
- expect(screen.getByRole('heading',{name:`평가 결과 · ${result==='PASS'?'통과':'실패'}`})).toBeTruthy();
- expect(screen.getByRole('button',{name:'평가 결과 CSV 저장'})).toBeTruthy();
+ expect(screen.getByRole('heading',{name:`평가 결과 · ${result==='PASS'?'통과':'다시 도전'}`})).toBeTruthy();
+ expect(screen.getByRole('button',{name:'평가 결과 저장'})).toBeTruthy();
  expect(screen.getByText(result==='PASS'?'종료 사유 · 2회 인정 완료':'종료 사유 · 제한 시간 내 2회 미달')).toBeTruthy();
 });
 it('shows beginner finger correction and consecutive progress separately from recognition',()=>{
@@ -48,5 +48,17 @@ it('shows beginner finger correction and consecutive progress separately from re
 it('does not present unsupported person counts as number recognition',()=>{
  render(<SignEvaluation evaluationKind="beginner" targetId="FS0822" word="1명" />);
  expect(screen.getByRole('button',{name:'평가 시작'}).disabled).toBe(true);
- expect(screen.getByText(/인원 수 표현의 AI 평가는 준비 중/)).toBeTruthy();
+ expect(screen.getByText(/인원 수 표현의 평가는 준비 중/)).toBeTruthy();
+});
+
+it.each(['PASS','FAIL','RETRY','CAPTURE_ERROR','EXPERIMENTAL'])('uses learner-friendly results and never shows diagnostics for %s',result=>{
+ const {container}=render(<SignEvaluation evaluationKind="beginner" targetId="FS0801" word="1" initialResult={{type:'final',result,predicted_id:'FS0802',stable_target:'FS9999',stable_count:0,stable_required:3,confidence:.87,feedback:'DEBUG FS0801 CAPTURE_ERROR adapter'}} />);
+ expect(container.textContent).not.toMatch(/FS0801|FS0802|FS9999|CAPTURE_ERROR|EXPERIMENTAL|RETRY|PASS|FAIL|DEBUG|JSON|모델 점수|랜드마크/);
+ expect(screen.getByText('인식한 표현: 2')).toBeTruthy();
+ expect(screen.queryByText('웹캠 평가 측정 기록')).toBeNull();
+});
+it('does not fall back to an unknown internal expression ID',()=>{
+ const {container}=render(<SignEvaluation evaluationKind="sentence" targetId="SEN0009" word="운전/천천히" initialResult={{type:'prediction',result:'RETRY',predicted_id:'WORD9999',stable_target:'WORD9999',stable_count:0,stable_required:3}} />);
+ expect(container.textContent).not.toContain('WORD9999');
+ expect(screen.queryByText(/인식한 표현:/)).toBeNull();
 });

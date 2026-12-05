@@ -1,3 +1,4 @@
+import { recognitionError, signLabel } from '../../lib/recognition-copy.js';
 import { createLiveLandmarker, clearStaleOverlay } from '../../lib/live-landmarker';
 import { useEffect, useRef, useState } from 'react';
 import { landmarkFrame, drawLandmarks } from '../../lib/mediapipe';
@@ -52,7 +53,7 @@ export default function Dictionary() {
     const s = { closed: false, inFlight: 0, lastSent: -Infinity };
     session.current = s;
     setActive(true); setResult(null); setSupported(null);
-    setStatus('카메라와 인식 모델 준비 중…');
+    setStatus('카메라를 준비하고 있어요…');
     const fail = message => {
       if (s.closed) return;
       cleanup(s); setActive(false); setResult(null); setStatus(message);
@@ -95,7 +96,7 @@ export default function Dictionary() {
           frame.image_width = v.videoWidth; frame.image_height = v.videoHeight;
           s.lastSent = now; s.inFlight++;
           ws.send(JSON.stringify(frame));
-        } catch { fail('손 좌표를 추출하지 못했어요. 다시 시작해 주세요.'); }
+        } catch { fail('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'); }
       };
       ws.onopen = () => { if (!s.closed) ws.send(JSON.stringify({ type: 'start', scope })); };
       ws.onmessage = event => {
@@ -110,13 +111,13 @@ export default function Dictionary() {
         } else if (msg.type === 'ack') s.inFlight = Math.max(0, s.inFlight - 1);
         else if (msg.type === 'prediction') {
           setResult(msg.stable && msg.predicted_id ? msg : null);
-          setStatus(msg.message || (msg.stable ? '인식 후보가 나왔어요. 다음 단어도 표현해 보세요.' : '동작을 이어서 표현해 주세요.'));
-        } else if (msg.type === 'error' || msg.type === 'ended') fail(msg.message);
+          setStatus(msg.stable && signLabel(msg.predicted_id, names) ? '표현을 찾았어요. 다음 단어도 표현해 보세요.' : '손이 잘 보이도록 동작을 이어서 표현해 주세요.');
+        } else if (msg.type === 'error' || msg.type === 'ended') fail(msg.type === 'ended' ? '연습 시간이 끝났어요. 다시 시작할 수 있어요.' : recognitionError(msg.code));
       };
       ws.onerror = () => fail('인식 서버에 연결하지 못했어요. 다시 시작해 주세요.');
       ws.onclose = () => fail('연결이 종료됐어요. 다시 시작해 주세요.');
     } catch (error) {
-      fail(error.name === 'NotAllowedError' ? '카메라 권한을 허용한 뒤 다시 시작해 주세요.' : '카메라 또는 인식 모델을 준비하지 못했어요. 다시 시작해 주세요.');
+      fail(error.name === 'NotAllowedError' ? '카메라 권한을 허용한 뒤 다시 시작해 주세요.' : '카메라를 준비하지 못했어요. 다시 시작해 주세요.');
     }
   }
 
@@ -134,7 +135,7 @@ export default function Dictionary() {
       </select>
       <button type="button" onClick={active ? stop : start}>{active ? '인식 종료' : '카메라로 시작'}</button>
     </div>
-    <p className="dictionary-supported">인식 가능: {(supported || scopes[scope]).map(id => names.get(id) || id).join(' · ')}</p>
+    <p className="dictionary-supported">인식 가능: {(supported || scopes[scope]).map(id => signLabel(id, names)).filter(Boolean).join(' · ')}</p>
     <section className="dictionary-preview" aria-label="실시간 수어 인식">
       <div className="dictionary-camera-preview">
         <video ref={video} muted playsInline aria-label="거울 모드 카메라" />
@@ -144,13 +145,12 @@ export default function Dictionary() {
       <div className="dictionary-intro">
         <span className="dictionary-badge">{active ? '실시간 인식' : '수어 인식'}</span>
         <div className="dictionary-result" aria-live="polite" aria-atomic="true">
-          <h2>{result ? names.get(result.predicted_id) || result.predicted_id : '어떤 단어일까요?'}</h2>
-          {result && <p>인식 후보 · 모델 점수 {result.confidence.toFixed(3)}</p>}
+          <h2>{result ? signLabel(result.predicted_id, names, '표현을 다시 확인해 주세요') : '어떤 단어일까요?'}</h2>
         </div>
         <p role="status">{status}</p>
         <p className="dictionary-note">거울 모드입니다. 손과 상체가 화면에 보이도록 해 주세요. 다른 단어로 바꿀 때는 손을 잠시 화면 밖으로 내렸다가 표현해 주세요.</p>
       </div>
     </section>
-    <p className="dictionary-footnote">현재 선택한 범위의 단어를 인식하는 실험 기능입니다. 범위 밖의 수어도 지원 단어로 분류될 수 있으며, 모델 점수는 정확도를 뜻하지 않습니다. 영상은 전송하지 않고 손 좌표를 서버로 보내 분석합니다.</p>
+    <p className="dictionary-footnote">위에 안내된 단어를 표현해 주세요. 다른 단어로 인식될 수 있으니 결과를 함께 확인해 주세요. 카메라 영상은 서버로 보내지 않습니다.</p>
   </main>;
 }

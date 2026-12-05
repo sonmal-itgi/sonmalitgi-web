@@ -45,6 +45,6 @@ export default function Review() {
           <div className="review-actions"><Link to={reviewLessonLink(note.unit_id,note.expression_index)}>기준 영상 보기</Link><Link className="review-primary" to={reviewLessonLink(note.unit_id,note.expression_index,'evaluation')}>다시 평가하기 <span aria-hidden="true">→</span></Link></div>
         </article>;
       })}</div>}
-    <p className="review-footnote">촬영 오류·판단 불확실·통신 테스트 결과는 오답으로 저장하지 않아요.</p>
+    <p className="review-footnote">동작을 확인하지 못했거나 평가가 중단된 경우에는 오답으로 저장하지 않아요.</p>
   </main>;
 }

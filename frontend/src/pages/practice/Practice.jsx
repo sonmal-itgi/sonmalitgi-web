@@ -1,3 +1,5 @@
+import { Navigate } from 'react-router-dom';
+import { evaluationCopy, recognitionError, signLabel } from '../../lib/recognition-copy.js';
 import { createPostureFeedback } from '../../lib/posture-feedback.js';
 import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
@@ -21,28 +23,19 @@ const expressionById = new Map(Object.values(lessons).flatMap(({ expressions }) 
 export function SignEvaluation({ evaluationKind, targetId, word, embedded = false, initialResult = null, onAttemptStart, onFinal }) {
   const video = useRef(null);
   const overlay = useRef(null);
-  const [landmarks, setLandmarks] = useState(null);
   const [captureFeedback, setCaptureFeedback] = useState(null);
   const [postureFeedback, setPostureFeedback] = useState(null);
   const session = useRef(null);
-  const measurementLog = useRef(null);
-  const [measurements, setMeasurements] = useState(null);
-  const [includeLandmarks, setIncludeLandmarks] = useState(false);
   const [active, setActive] = useState(false);
   const [preparingNext, setPreparingNext] = useState(false);
-  const [manualTarget, setTarget] = useState('FS0824');
-  const target = targetId === undefined ? manualTarget : (targetId || '');
+  const target = targetId || '';
   const unsupportedBeginner = evaluationKind === 'beginner' && !/^(FS080[1-9]|FS0810|NUM001[12])$/.test(target);
-  const [status, setStatus] = useState(initialResult ? '이 표현의 이전 평가 결과입니다. 다시 평가할 수 있어요.' : '시작하면 카메라와 서버에 연결합니다.');
+  const [status, setStatus] = useState(initialResult ? '이 표현의 이전 평가 결과입니다. 다시 평가할 수 있어요.' : '평가 시작을 누르면 카메라가 켜져요.');
   const [result, setResult] = useState(initialResult);
-  const [mode, setMode] = useState(initialResult?.model_mode || null);
 
   function cleanup(s) {
     if (!s || s.closed) return;
     s.closed = true;
-    if (measurementLog.current && !measurementLog.current.finished_at) {
-      measurementLog.current.finished_at = new Date().toISOString();
-    }
     s.landmarker?.close();
     overlay.current?.getContext('2d')?.clearRect(0, 0, overlay.current.width, overlay.current.height);
     clearTimeout(s.timer);
@@ -80,10 +73,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     clearTimeout(s.watchdog);
     s.stream?.getTracks().forEach(track => track.stop());
     s.ws.send(JSON.stringify({ type: 'stop', reason }));
-    setStatus('최종 결과를 기다립니다.');
+    setStatus('평가 결과를 확인하고 있어요…');
     s.watchdog = setTimeout(() => {
       cleanup(s);
-      setStatus('최종 응답 시간이 초과됐습니다. 다시 시작해 주세요.');
+      setStatus('평가 결과를 확인하지 못했어요. 다시 시작해 주세요.');
     }, 15000);
   }
 
@@ -101,18 +94,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     setActive(true);
     setPreparingNext(false);
     setResult(null);
-    setMeasurements(null);
-    measurementLog.current = {
-      started_at: new Date().toISOString(),
-      target_id: target,
-      target_word: word || expressionById.get(target) || target,
-      events: [],
-      include_landmarks: includeLandmarks,
-      ...(includeLandmarks ? { frames: [] } : {}),
-    };
-    setLandmarks(null);
-    setMode(null);
-    setStatus('카메라와 양손 인식 모델 준비 중…');
+    setStatus('카메라를 준비하고 있어요…');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false,
@@ -129,7 +111,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       s.ws = ws;
       s.watchdog = setTimeout(() => {
         cleanup(s);
-        setStatus('서버 연결 시간이 초과됐습니다.');
+        setStatus('연결에 시간이 걸리고 있어요. 잠시 후 다시 시작해 주세요.');
       }, 10000);
       const capture = async () => {
         if (s.closed || s.stopping || ws.readyState !== WebSocket.OPEN) return;
@@ -160,18 +142,14 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           }
           if (s.inFlight >= 2 || ws.bufferedAmount > 150000 || timestamp - s.lastSentAt < 125) return;
           s.lastSentAt = timestamp;
-          setLandmarks(frame);
           s.inFlight += 1;
           ws.send(JSON.stringify(frame));
-          if (measurementLog.current?.include_landmarks) {
-            measurementLog.current.frames.push(frame);
-          }
-        } catch (error) {
-          cleanup(s); setStatus(`랜드마크 추출 실패: ${error.message}`); return;
+        } catch {
+          cleanup(s); setStatus('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'); return;
         }
         clearTimeout(s.watchdog);
         s.watchdog = setTimeout(() => {
-          cleanup(s); setStatus('분석 응답 시간이 초과됐습니다.');
+          cleanup(s); setStatus('동작 확인에 시간이 걸리고 있어요. 다시 시작해 주세요.');
         }, 15000);
       };
       ws.onopen = () => {
@@ -182,18 +160,13 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
         if (s.closed) return;
         let msg;
         try { msg = JSON.parse(event.data); }
-        catch { cleanup(s); setStatus('서버 응답 형식 오류'); return; }
-        if (msg.metrics) setMeasurements(previous => ({ ...previous, ...msg.metrics }));
-        if (['ready', 'ack', 'prediction', 'final', 'error'].includes(msg.type)) {
-          // Record timing and classifications. Landmark arrays remain outside this log.
-          measurementLog.current?.events.push({ received_at: new Date().toISOString(), ...msg });
-        }
+        catch { cleanup(s); setStatus('결과를 확인하지 못했어요. 다시 시작해 주세요.'); return; }
         if (msg.type === 'ready') {
+          if (msg.model_mode === 'demo') { cleanup(s); setStatus(recognitionError('MODEL_NOT_READY')); return; }
           clearTimeout(s.watchdog);
           s.ready = true;
           s.serverRevision = msg.server_revision;
-          setMode(msg.model_mode);
-          setStatus('수어를 표현하세요. 양손을 카메라에 보여 주세요. 손 좌표를 분석합니다.');
+          setStatus('준비됐어요. 화면을 보며 수어를 표현해 주세요.');
           s.deadline = setTimeout(() => stop('time_limit'), evaluationKind === 'word' ? 20000 : 29000);
           capture();
         } else if (msg.type === 'ack') {
@@ -217,59 +190,46 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             onFinal?.(msg);
           }
         } else if (msg.type === 'error') {
-          cleanup(s); setStatus(msg.message);
+          cleanup(s); setStatus(recognitionError(msg.code));
         }
       };
-      ws.onerror = () => { cleanup(s); setStatus('WebSocket 연결에 실패했습니다. 서버 주소를 확인해 주세요.'); };
+      ws.onerror = () => { cleanup(s); setStatus('연결이 원활하지 않아요. 잠시 후 다시 시작해 주세요.'); };
       ws.onclose = () => {
         if (!s.closed) { cleanup(s); setStatus('연결이 종료됐습니다. 다시 시작해 주세요.'); }
       };
     } catch (error) {
-      if (!s.closed) { cleanup(s); setStatus(`카메라 또는 MediaPipe 준비 실패: ${error.message}`); }
+      if (!s.closed) { cleanup(s); setStatus(error.name === 'NotAllowedError' ? '카메라 사용을 허용한 뒤 다시 시작해 주세요.' : '카메라를 준비하지 못했어요. 다른 앱에서 카메라를 사용 중인지 확인해 주세요.'); }
     }
-  }
-
-  function downloadMeasurements() {
-    const log = measurementLog.current;
-    if (!log) return;
-    const blob = new Blob([JSON.stringify(log, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `손말잇기-웹캠평가-${log.target_id}-${log.started_at.replaceAll(':', '-')}.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function downloadResult() {
     if (result?.type !== 'final') return;
-    const blob = new Blob([resultCsv(result, word || expressionById.get(target) || target)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([resultCsv(result, word || signLabel(target, expressionById, '수어'), { userFriendly: true })], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    const lesson = Object.values(lessons).find(unit => unit.expressions.some(expression => expression.contentId === target));
+    const lesson = Object.values(lessons).find(unit => unit.expressions.some(expression => evaluationTarget(expression) === target));
     const expressionName = (word || expressionById.get(target) || target).replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_');
     link.download = `${lesson ? `유닛${lesson.id}` : '손말잇기'}_${expressionName}_평가결과.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const predictedWord = expressionById.get(result?.predicted_id);
+  const predictedWord = signLabel(result?.predicted_id, expressionById);
+  const copy = evaluationCopy(result);
 
   return <section className={`ai-practice${embedded ? " ai-practice-embedded" : ""}`} aria-label="수어 평가">
-    <h2>{word ? `‘${word}’ 수어 평가` : "한국수어 준실시간 평가"}</h2>
-    {unsupportedBeginner && <p className="notice">현재 초급 모델은 숫자 1~12만 지원해요. 인원 수 표현의 AI 평가는 준비 중입니다.</p>}
-    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">숫자 1~12를 오른손으로 표현해 주세요. 거울 화면에 보이는 대로 따라 하면 됩니다. 자세 교정은 참고용이며 전체 수어의 정확성을 보장하지 않습니다.</p>}
+    <h2>{word ? `‘${word}’ 수어 평가` : "수어 연습"}</h2>
+    {unsupportedBeginner && <p className="notice">숫자 1~12를 평가할 수 있어요. 인원 수 표현의 평가는 준비 중입니다.</p>}
+    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요. 거울 화면처럼 따라 하면 됩니다. 수형 안내는 참고용입니다.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
       <p>문장을 처음부터 끝까지 표현하세요. 목표 수어가 3회 연속 인식되면 자동으로 통과합니다. 동작을 세 번 반복할 필요는 없습니다.</p>
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
-    </> : evaluationKind !== 'word' && <p>최근 동작 구간을 반복 분석합니다. 한 번에 최대 30초 촬영합니다.</p>}
+    </> : evaluationKind !== 'word' && <p>동작이 확인되면 자동으로 통과해요. 한 번에 최대 30초 동안 연습할 수 있어요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
-    {targetId === undefined
-      ? <label>목표 수어 ID <input value={target} maxLength={64} disabled={active} onChange={e => setTarget(e.target.value)} /></label>
-      : evaluationKind !== 'word' && <p>현재 표현: {word} · {target || "수어 ID 연결 예정"}</p>}
-    {targetId === null && <p className="notice">이 표현의 수어 ID가 아직 연결되지 않아 평가를 시작할 수 없습니다.</p>}
+    {word && evaluationKind !== 'word' && <p>연습할 표현: {word}</p>}
+    {!target && <p className="notice">이 표현의 평가는 아직 준비 중이에요.</p>}
     <div className="evaluation-layout">
       <div className="landmark-preview">
         <video ref={video} autoPlay muted playsInline />
@@ -282,41 +242,40 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       </div>
       <section className="evaluation-result" aria-live="polite">
         {result ? <>
-          <h2>{evaluationKind === 'word' ? (result.type === 'final' ? (result.result === 'PASS' ? '평가 결과 · 통과' : '평가 결과 · 실패') : '학습 진행') : `${result.type === 'final' ? '최종' : '진행 중'}: ${result.result === 'EXPERIMENTAL' ? '연습 결과' : result.result}`}</h2>
+          <h2>{copy.title}</h2>
           {['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
-              <p>{expressionById.get(result.stable_target) || result.stable_target || '목표 수어'} · 연속 인식 <strong>{result.stable_count}/{result.stable_required}</strong></p>
+              <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · 동작 확인 <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
-              <small>인식이 끊기거나 다른 수어가 인식되면 다시 시작해요.</small>
+              <small>같은 표현을 잠시 유지해 주세요. 동작이 바뀌면 확인을 다시 시작해요.</small>
             </div>
           )}
           {evaluationKind === 'word' && <div className="recognition-progress">
-            <p>누적 인식 <strong>{result.success_count ?? 0}/{result.success_required ?? 2}</strong></p>
+            <p>성공한 횟수 <strong>{result.success_count ?? 0}/{result.success_required ?? 2}</strong></p>
             <progress aria-label="목표 수어 누적 인식" value={result.success_count ?? 0} max={result.success_required ?? 2} />
             <small>{result.waiting_for_reset ? '양손을 잠시 내려 주세요. 준비 상태가 안 바뀌면 ‘다음 동작 시작’을 눌러 주세요.' : result.type === 'final' ? (result.result === 'PASS' ? '2회 수행을 완료했어요.' : '평가가 종료됐어요. 다시 평가할 수 있어요.') : '다음 동작을 표현하세요. 누적 횟수는 유지돼요.'}</small>
           </div>}
           {evaluationKind === 'word' && result.type === 'final' && <div className="evaluation-summary">
-            <p>표현 · {word || expressionById.get(target) || target}</p>
+            <p>표현 · {word || signLabel(target, expressionById, '현재 표현')}</p>
             <p>인정 횟수 · {result.success_count ?? 0}/{result.success_required ?? 2}</p>
             <p>소요 시간 · {result.evaluation_seconds ?? result.metrics?.elapsed_seconds ?? '—'}초</p>
             <p>종료 사유 · {terminationLabels[result.termination_reason] || '평가 종료'}</p>
             {result.finished_at && <p>완료 시각 · {new Date(result.finished_at).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'})}</p>}
-            <button onClick={downloadResult}>평가 결과 CSV 저장</button>
-            <small>AI 평가 결과입니다. 종료 사유와 함께 설문 결과에 기록해 주세요.</small>
+            <button onClick={downloadResult}>평가 결과 저장</button>
+            <small>연습 결과를 파일로 보관할 수 있어요.</small>
           </div>}
-          {evaluationKind !== 'word' && <p>{result.feedback}</p>}
+          {evaluationKind !== 'word' && <p>{copy.message}</p>}
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
-            <p>인식한 순서 · {result.recognized_words.join(' → ')}</p>
+            <p>인식한 순서 · {result.recognized_words.map(value => signLabel(value, expressionById)).filter(Boolean).join(' → ')}</p>
           )}
-          {evaluationKind !== 'word' && <p>예측: {predictedWord ? `${predictedWord} (${result.predicted_id})` : result.predicted_id || '없음'} · 모델 점수: {result.confidence?.toFixed(3)}</p>}
+          {evaluationKind !== 'word' && predictedWord && <p>인식한 표현: {predictedWord}</p>}
         </> : evaluationKind === 'word' ? <div className="recognition-progress">
-          <p>누적 인식 <strong>0/2</strong></p>
+          <p>성공한 횟수 <strong>0/2</strong></p>
           <progress aria-label="목표 수어 누적 인식" value={0} max={2} />
-          <small>정답 인식 횟수를 누적해요. 평가 시작을 눌러 주세요.</small>
+          <small>표현을 두 번 완성하면 통과해요. 평가 시작을 눌러 주세요.</small>
         </div> : <p>평가를 시작하면 이곳에 인식 결과가 표시됩니다.</p>}
       </section>
     </div>
-    {evaluationKind !== 'word' && landmarks && <p>검출된 점 · 왼손 {landmarks.left_hand.length} · 오른손 {landmarks.right_hand.length}</p>}
     <div className="buttons">
       <button onClick={start} disabled={active || !target.trim() || unsupportedBeginner}>평가 시작</button>
       {evaluationKind === 'word' && <button
@@ -332,39 +291,12 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           cleanup(session.current);
           setStatus('평가를 취소했습니다.');
         }} disabled={!active}>평가 취소</button>
-        : <button onClick={() => stop()} disabled={!active}>{evaluationKind === 'word' ? '평가 종료' : '종료 및 최종 평가'}</button>}
+        : <button onClick={() => stop()} disabled={!active}>{'평가 종료'}</button>}
     </div>
     <p role="status">{status}</p>
-    <details className="evaluation-measurements">
-      <summary>웹캠 평가 측정 기록</summary>
-      <p>수신 속도는 서버 도착 기준이며, 판정 구간은 촬영 좌표의 시간 기준입니다.</p>
-      <label>
-        <input type="checkbox" checked={includeLandmarks} disabled={active}
-          onChange={event => setIncludeLandmarks(event.target.checked)} />
-        측정 파일에 손 좌표 포함
-      </label>
-      <p>원인 분석을 위해 서버에 보낸 손 좌표를 내려받는 JSON 파일에 함께 저장합니다.</p>
-      {measurements ? <>
-        <p>최근 수신 속도 · {measurements.received_fps ?? '측정 중'} fps</p>
-        <p>평균 수신 속도 · {measurements.average_received_fps ?? '측정 중'} fps · 받은 프레임 {measurements.frame_count}개</p>
-        <p>최근 판정 구간 · {measurements.window_seconds ?? '측정 중'}초 · {measurements.window_frames ?? '—'}프레임</p>
-        <p>최근 예측 · {expressionById.get(measurements.raw_predicted_id) || measurements.raw_predicted_id || '대기 중'} · 점수 {measurements.raw_confidence?.toFixed(3) ?? '—'}</p>
-        <p>추론 {measurements.inference_ms ?? '—'}ms · 서버 대기 {measurements.queue_ms ?? '—'}ms</p>
-        <p>통과 시간 · {measurements.pass_seconds == null ? '통과 대기 중' : `${measurements.pass_seconds}초`}</p>
-      </> : <p>평가를 시작하면 측정됩니다.</p>}
-      <button onClick={downloadMeasurements} disabled={active || !measurementLog.current}>측정 기록 다운로드</button>
-    </details>
-    <section className="landmark-json" aria-label="랜드마크 좌표 JSON">
-      <h3>랜드마크 좌표 JSON</h3>
-      <p>서버로 보내는 최신 프레임입니다. 촬영 중 자동으로 갱신되며 종료 후에도 마지막 좌표가 남습니다.</p>
-      {landmarks
-        ? <pre tabIndex={0} aria-label="최신 프레임 좌표"><code>{JSON.stringify(landmarks, null, 2)}</code></pre>
-        : <p>평가를 시작하면 추출한 좌표가 여기에 표시됩니다.</p>}
-    </section>
-    {mode === 'demo' && <p className="notice">통신 테스트 모드 · 실제 수어 인식 모델이 연결되지 않았습니다.</p>}
   </section>;
 }
 
 export default function Practice() {
-  return <main><SignEvaluation /></main>;
+  return <Navigate to="/learn" replace />;
 }

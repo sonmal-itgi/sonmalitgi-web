@@ -23,6 +23,10 @@ it('shows continuous word candidates and releases camera on stop', async () => {
   expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: 'start', scope: 'intermediate' });
   act(() => socket.onmessage({ data: JSON.stringify({ type: 'prediction', stable: true, predicted_id: 'WORD1290', confidence: .92 }) }));
   expect(screen.getByRole('heading', { name: '감사' })).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/WORD1290|모델 점수|0\.920/);
+  act(() => socket.onmessage({data:JSON.stringify({type:'prediction',stable:true,predicted_id:'WORD9999',confidence:.99,message:'DEBUG MODEL_NOT_READY'})}));
+  expect(screen.getByRole('heading',{name:'표현을 다시 확인해 주세요'})).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/WORD9999|DEBUG|MODEL_NOT_READY/);
   expect(screen.getByRole('button', { name: '인식 종료' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '인식 종료' }));
   expect(stop).toHaveBeenCalledOnce();
