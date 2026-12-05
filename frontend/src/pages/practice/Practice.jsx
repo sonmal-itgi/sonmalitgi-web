@@ -230,7 +230,6 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
     </> : evaluationKind !== 'word' && <p>동작이 확인되면 자동으로 통과해요. 한 번에 최대 30초 동안 연습할 수 있어요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
-    {word && evaluationKind !== 'word' && <p>연습할 표현: {word}</p>}
     {!target && <p className="notice">이 표현의 평가는 아직 준비 중이에요.</p>}
     <div className="evaluation-layout">
       <div className="landmark-preview">
