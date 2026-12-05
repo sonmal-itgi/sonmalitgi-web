@@ -150,7 +150,6 @@ function LessonSession({ lesson, listPath, params }) {
       onWatched={markWatched}
       onAttemptStart={() => setAssessments((previous) => ({ ...previous, [index]: null }))}
       onFinal={receiveResult} />
-    {credits[index] && phase === 'evaluation' && <p className="lesson-progress-text">이 표현은 이미 평가를 통과했어요. 다시 연습해도 완료 기록은 유지됩니다.</p>}
     {review.pending > 0 && <p className="lesson-progress-text" role="status">오답노트 저장 중…</p>}
     {review.failures > 0 ? <div className="lesson-save-error" role="alert"><p>오답노트 {review.failures}건을 저장하지 못했어요.</p><button className="outline-button" onClick={review.retry} disabled={review.pending > 0}>오답노트 다시 저장</button></div>
       : review.message && <p className="lesson-progress-text" role="status">{review.message} <Link to="/review">오답노트 보기 →</Link></p>}
@@ -165,7 +164,6 @@ function LessonSession({ lesson, listPath, params }) {
       </button>
     </nav>
     {phase === 'evaluation' && <>
-      <p className="lesson-progress-text">이전·다음으로 이동해도 진행률은 그대로예요. 시청 완료와 평가 통과만 반영해요.</p>
       {index === total - 1 && <button className="next-button" disabled={pending || !allPassed} onClick={complete}>{pending ? '저장 중…' : '유닛 완료'}</button>}
     </>}
   </div></div>;
