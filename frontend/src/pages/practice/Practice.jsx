@@ -253,7 +253,6 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <div className="recognition-progress">
               <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · 동작 확인 <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
-              {result.type !== 'final' && <small>같은 표현을 잠시 유지해 주세요. 동작이 바뀌면 확인을 다시 시작해요.</small>}
             </div>
           )}
           {evaluationKind === 'word' && <div className="recognition-progress">
