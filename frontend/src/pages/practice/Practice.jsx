@@ -217,6 +217,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
 
   const predictedWord = signLabel(result?.predicted_id, expressionById);
   const copy = evaluationCopy(result);
+  const passed = result?.type === 'final' && result.result === 'PASS';
+  const completedExpression = word || predictedWord || signLabel(target, expressionById, '목표 표현');
 
   return <section className={`ai-practice${embedded ? " ai-practice-embedded" : ""}`} aria-label="수어 평가">
     <h2>{word ? `‘${word}’ 수어 평가` : "수어 연습"}</h2>
@@ -240,14 +242,18 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           </div>
         )}
       </div>
-      <section className="evaluation-result" aria-live="polite">
+      <section className={`evaluation-result${passed ? " is-passed" : ""}`} aria-live="polite">
         {result ? <>
           <h2>{copy.title}</h2>
+          {passed && <div className="evaluation-success">
+            <span className="evaluation-success-mark" aria-hidden="true">✓</span>
+            <p className={`evaluation-success-expression${/^\d+$/.test(completedExpression) ? " is-number" : ""}`}>{completedExpression}</p>
+          </div>}
           {['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
               <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · 동작 확인 <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
-              <small>같은 표현을 잠시 유지해 주세요. 동작이 바뀌면 확인을 다시 시작해요.</small>
+              {result.type !== 'final' && <small>같은 표현을 잠시 유지해 주세요. 동작이 바뀌면 확인을 다시 시작해요.</small>}
             </div>
           )}
           {evaluationKind === 'word' && <div className="recognition-progress">
@@ -264,11 +270,11 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <button onClick={downloadResult}>평가 결과 저장</button>
             <small>연습 결과를 파일로 보관할 수 있어요.</small>
           </div>}
-          {evaluationKind !== 'word' && <p>{copy.message}</p>}
+          {evaluationKind !== 'word' && <p className="evaluation-message">{copy.message}</p>}
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
             <p>인식한 순서 · {result.recognized_words.map(value => signLabel(value, expressionById)).filter(Boolean).join(' → ')}</p>
           )}
-          {evaluationKind !== 'word' && predictedWord && <p>인식한 표현: {predictedWord}</p>}
+          {evaluationKind !== 'word' && !passed && predictedWord && <p className="evaluation-prediction">인식한 표현: <strong>{predictedWord}</strong></p>}
         </> : evaluationKind === 'word' ? <div className="recognition-progress">
           <p>성공한 횟수 <strong>0/2</strong></p>
           <progress aria-label="목표 수어 누적 인식" value={0} max={2} />

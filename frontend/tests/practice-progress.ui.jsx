@@ -54,11 +54,21 @@ it('does not present unsupported person counts as number recognition',()=>{
 it.each(['PASS','FAIL','RETRY','CAPTURE_ERROR','EXPERIMENTAL'])('uses learner-friendly results and never shows diagnostics for %s',result=>{
  const {container}=render(<SignEvaluation evaluationKind="beginner" targetId="FS0801" word="1" initialResult={{type:'final',result,predicted_id:'FS0802',stable_target:'FS9999',stable_count:0,stable_required:3,confidence:.87,feedback:'DEBUG FS0801 CAPTURE_ERROR adapter'}} />);
  expect(container.textContent).not.toMatch(/FS0801|FS0802|FS9999|CAPTURE_ERROR|EXPERIMENTAL|RETRY|PASS|FAIL|DEBUG|JSON|모델 점수|랜드마크/);
- expect(screen.getByText('인식한 표현: 2')).toBeTruthy();
+ if (result === 'PASS') expect(container.querySelector('.evaluation-success')).toBeTruthy();
+ else expect(screen.getByText(/인식한 표현:/)).toBeTruthy();
  expect(screen.queryByText('웹캠 평가 측정 기록')).toBeNull();
 });
 it('does not fall back to an unknown internal expression ID',()=>{
  const {container}=render(<SignEvaluation evaluationKind="sentence" targetId="SEN0009" word="운전/천천히" initialResult={{type:'prediction',result:'RETRY',predicted_id:'WORD9999',stable_target:'WORD9999',stable_count:0,stable_required:3}} />);
  expect(container.textContent).not.toContain('WORD9999');
+ expect(screen.queryByText(/인식한 표현:/)).toBeNull();
+});
+
+it('emphasizes the completed expression and removes instructions to keep holding after a pass',()=>{
+ const {container}=render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" word="7" initialResult={{type:'final',result:'PASS',predicted_id:'FS0807',stable_target:'FS0807',stable_count:3,stable_required:3}} />);
+ expect(container.querySelector('.evaluation-result.is-passed')).toBeTruthy();
+ expect(container.querySelector('.evaluation-success-expression').textContent).toBe('7');
+ expect(screen.getByText('3/3')).toBeTruthy();
+ expect(screen.queryByText(/같은 표현을 잠시 유지/)).toBeNull();
  expect(screen.queryByText(/인식한 표현:/)).toBeNull();
 });
