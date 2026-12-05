@@ -269,7 +269,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <button onClick={downloadResult}>평가 결과 저장</button>
             <small>연습 결과를 파일로 보관할 수 있어요.</small>
           </div>}
-          {evaluationKind !== 'word' && <p className="evaluation-message">{copy.message}</p>}
+          {evaluationKind !== 'word' && copy.message && <p className="evaluation-message">{copy.message}</p>}
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
             <p>인식한 순서 · {result.recognized_words.map(value => signLabel(value, expressionById)).filter(Boolean).join(' → ')}</p>
           )}
