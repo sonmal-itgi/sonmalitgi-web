@@ -1,20 +1,15 @@
 import { recognitionError, signLabel } from '../../lib/recognition-copy.js';
 import { clearStaleOverlay, isFreshOverlay, startVideoFrameLoop } from '../../lib/live-landmarker';
 import { prepareSessionLandmarker, canSendLandmarks } from '../../lib/landmark-session.js';
-import { dictionaryScopes, dictionaryEndpoint } from '../../lib/dictionary-scopes.js';
+import { dictionaryModel as config, dictionaryEndpoint } from '../../lib/dictionary-scopes.js';
 import { useEffect, useRef, useState } from 'react';
 import { landmarkFrame, drawLandmarks } from '../../lib/mediapipe';
-import { lessons } from '../../data/curriculum';
 import './Dictionary.css';
 
-const names = new Map(Object.values(lessons).flatMap(({ expressions }) =>
-  expressions.flatMap(({ contentId, aiTargetId, word }) => [[contentId,word],[aiTargetId,word]]).filter(([id])=>id)));
-dictionaryScopes.beginner.ids.forEach((id,i)=>names.set(id,String(i+1)));
+const names = new Map(config.ids.map(word => [word, word]));
 
 export default function Dictionary() {
   const video = useRef(null), overlay = useRef(null), session = useRef(null);
-  const [scope, setScope] = useState('beginner');
-  const config = dictionaryScopes[scope];
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('시작을 누르고 카메라 앞에서 수어를 표현해 주세요.');
   const [result, setResult] = useState(null);
@@ -72,7 +67,7 @@ export default function Dictionary() {
       const landmarker = await landmarkerReady;
       if (s.closed) return;
       if (!landmarker) throw s.landmarkerError;
-      const ws = s.ws = new WebSocket(dictionaryEndpoint(scope, import.meta.env));
+      const ws = s.ws = new WebSocket(dictionaryEndpoint(import.meta.env));
       watch();
       const capture = async now => {
         if (s.closed) return;
@@ -88,13 +83,13 @@ export default function Dictionary() {
             drawLandmarks(overlay.current, v, frame);
             s.lastDrawnAt = now;
           }
-          if (!canSendLandmarks({inFlight:s.inFlight,lastSentAt:s.lastSent}, ws, now, scope === 'advanced' ? 3 : 2) || ws.readyState !== WebSocket.OPEN) return;
+          if (!canSendLandmarks({inFlight:s.inFlight,lastSentAt:s.lastSent}, ws, now, 3) || ws.readyState !== WebSocket.OPEN) return;
           frame.image_width = v.videoWidth; frame.image_height = v.videoHeight;
           s.lastSent = now; s.inFlight++;
           ws.send(JSON.stringify(frame));
         } catch { fail('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'); }
       };
-      ws.onopen = () => { if (!s.closed) ws.send(JSON.stringify({ type: 'start', scope })); };
+      ws.onopen = () => { if (!s.closed) ws.send(JSON.stringify({ type: 'start', scope: config.scope })); };
       ws.onmessage = event => {
         if (s.closed) return;
         watch();
@@ -124,13 +119,9 @@ export default function Dictionary() {
     <header className="dictionary-heading">
       <p className="dictionary-eyebrow">손으로 찾는 단어</p>
       <h1 id="dictionary-title">수어 사전</h1>
-      <p>카메라 앞에서 수어를 표현하고 인식한 숫자와 단어를 확인하세요.</p>
+      <p>카메라 앞에서 수어를 표현하고 인식한 단어를 확인하세요.</p>
     </header>
     <div className="dictionary-toolbar">
-      <label htmlFor="dictionary-scope">인식 범위</label>
-      <select id="dictionary-scope" value={scope} disabled={active} onChange={e => { setScope(e.target.value); setSupported(null); setResult(null); }}>
-        {Object.entries(dictionaryScopes).map(([value,item])=><option key={value} value={value}>{item.label}</option>)}
-      </select>
       <button type="button" onClick={active ? stop : start}>{active ? '인식 종료' : '카메라로 시작'}</button>
     </div>
     <p className="dictionary-supported">인식 가능: {(supported || config.ids).map(id => signLabel(id, names)).filter(Boolean).join(' · ')}</p>
@@ -149,6 +140,6 @@ export default function Dictionary() {
         <p className="dictionary-note">거울 모드입니다. {config.guidance} 다른 표현으로 바꿀 때는 손을 잠시 내렸다가 표현해 주세요.</p>
       </div>
     </section>
-    <p className="dictionary-footnote">선택한 수준의 인식 가능한 표현을 사용해 주세요. 다른 표현으로 인식될 수 있으니 결과를 함께 확인해 주세요. 카메라 영상은 서버로 보내지 않습니다.</p>
+    <p className="dictionary-footnote">위에 안내된 단어를 표현해 주세요. 다른 표현으로 인식될 수 있으니 결과를 함께 확인해 주세요. 카메라 영상은 서버로 보내지 않습니다.</p>
   </main>;
 }

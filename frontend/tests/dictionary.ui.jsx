@@ -18,13 +18,12 @@ it('shows continuous word candidates and releases camera on stop', async () => {
   }
   vi.stubGlobal('WebSocket', Socket);
   render(<Dictionary />);
-  fireEvent.change(screen.getByRole('combobox'),{target:{value:'intermediate'}});
   fireEvent.click(screen.getByRole('button', { name: '카메라로 시작' }));
   await waitFor(() => expect(socket).toBeTruthy());
   act(() => socket.onopen());
-  expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: 'start', scope: 'intermediate' });
-  act(() => socket.onmessage({ data: JSON.stringify({ type: 'prediction', stable: true, predicted_id: 'WORD1290', confidence: .92 }) }));
-  expect(screen.getByRole('heading', { name: '감사' })).toBeTruthy();
+  expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({ type: 'start', scope: 'advanced' });
+  act(() => socket.onmessage({ data: JSON.stringify({ type: 'prediction', stable: true, predicted_id: '운전', confidence: .92 }) }));
+  expect(screen.getByRole('heading', { name: '운전' })).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/WORD1290|모델 점수|0\.920/);
   act(() => socket.onmessage({data:JSON.stringify({type:'prediction',stable:true,predicted_id:'WORD9999',confidence:.99,message:'DEBUG MODEL_NOT_READY'})}));
   expect(screen.getByRole('heading',{name:'표현을 다시 확인해 주세요'})).toBeTruthy();
@@ -44,27 +43,23 @@ it('handles camera permission denial without opening a server connection', async
   expect(screen.getByRole('button', { name: '카메라로 시작' })).toBeTruthy();
 });
 
-it.each([
- ['beginner',false,true,'NUM0011','11'],
- ['intermediate',true,false,'WORD1290','감사'],
- ['advanced',false,false,'운전','운전'],
-])('connects %s with the correct landmark schema and Korean result',async(scope,body,mirror,id,label)=>{
+it('uses only the advanced model without a level selector',async()=>{
  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});
  vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();
  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({clearRect:vi.fn()});
  let socket;class Socket{static OPEN=1;constructor(){socket=this;this.send=vi.fn();this.close=vi.fn();}}
  vi.stubGlobal('WebSocket',Socket);
- render(<Dictionary />);const select=screen.getByRole('combobox');
- expect(screen.getAllByRole('option')).toHaveLength(3);
- fireEvent.change(select,{target:{value:scope}});
+ render(<Dictionary />);
+ expect(screen.queryByRole('combobox')).toBeNull();
+ expect(screen.queryByText('인식 범위')).toBeNull();
+ expect(screen.getByText('인식 가능: 운전 · 천천히 · 빨리')).toBeTruthy();
  fireEvent.click(screen.getByRole('button',{name:'카메라로 시작'}));
  await waitFor(()=>expect(socket).toBeTruthy());
- expect(createLiveLandmarker).toHaveBeenLastCalledWith({body,mirror});
- act(()=>socket.onopen());expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({type:'start',scope});
- act(()=>socket.onmessage({data:JSON.stringify({type:'ready',supported_ids:[id]})}));
- expect(select.disabled).toBe(true);
- act(()=>socket.onmessage({data:JSON.stringify({type:'prediction',stable:true,predicted_id:id,confidence:.99})}));
- expect(screen.getByRole('heading',{name:label})).toBeTruthy();
- expect(document.body.textContent).not.toMatch(/NUM0011|WORD1290|0\.99/);
- fireEvent.click(screen.getByRole('button',{name:'인식 종료'}));expect(select.disabled).toBe(false);
+ expect(createLiveLandmarker).toHaveBeenLastCalledWith({body:false,mirror:false});
+ act(()=>socket.onopen());expect(JSON.parse(socket.send.mock.calls[0][0])).toEqual({type:'start',scope:'advanced'});
+ act(()=>socket.onmessage({data:JSON.stringify({type:'ready',supported_ids:['운전','천천히','빨리']})}));
+ act(()=>socket.onmessage({data:JSON.stringify({type:'prediction',stable:true,predicted_id:'천천히',confidence:.99})}));
+ expect(screen.getByRole('heading',{name:'천천히'})).toBeTruthy();
+ fireEvent.click(screen.getByRole('button',{name:'인식 종료'}));
+ expect(screen.queryByRole('combobox')).toBeNull();
 });
