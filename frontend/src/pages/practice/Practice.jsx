@@ -3,7 +3,8 @@ import { evaluationCopy, recognitionError, signLabel } from '../../lib/recogniti
 import { createPostureFeedback } from '../../lib/posture-feedback.js';
 import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
-import { createLiveLandmarker, clearStaleOverlay } from '../../lib/live-landmarker';
+import { clearStaleOverlay } from '../../lib/live-landmarker';
+import { prepareSessionLandmarker, canSendLandmarks } from '../../lib/landmark-session.js';
 import { createCaptureFeedback } from '../../lib/capture-feedback';
 import { landmarkFrame, drawLandmarks } from '../../lib/mediapipe';
 import { useEffect, useRef, useState } from 'react';
@@ -96,6 +97,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     setResult(null);
     setStatus('카메라를 준비하고 있어요…');
     try {
+      // 카메라 권한·영상 준비와 Worker 준비는 서로 기다릴 필요가 없다.
+      const landmarkerReady = prepareSessionLandmarker(s, {
+        body: evaluationKind === 'word', mirror: evaluationKind === 'beginner',
+      });
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: false,
       });
@@ -104,9 +109,9 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       video.current.srcObject = stream;
       await video.current.play();
       if (s.closed) return;
-      const landmarker = await createLiveLandmarker({ body: evaluationKind === 'word', mirror: evaluationKind === 'beginner' });
-      if (s.closed) { landmarker.close(); return; }
-      s.landmarker = landmarker;
+      const landmarker = await landmarkerReady;
+      if (s.closed) return;
+      if (!landmarker) throw s.landmarkerError;
       const ws = new WebSocket(evaluationKind === 'beginner' ? BEGINNER_WS_URL : evaluationKind === 'word' ? INTERMEDIATE_WS_URL : evaluationKind ? WORD_WS_URL : WS_URL);
       s.ws = ws;
       s.watchdog = setTimeout(() => {
@@ -140,7 +145,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             s.feedbackId = guidance?.id || null;
             setCaptureFeedback(guidance);
           }
-          if (s.inFlight >= 2 || ws.bufferedAmount > 150000 || timestamp - s.lastSentAt < 125) return;
+          if (!canSendLandmarks(s, ws, timestamp, evaluationKind === 'sentence' ? 3 : 2)) return;
           s.lastSentAt = timestamp;
           s.inFlight += 1;
           ws.send(JSON.stringify(frame));
