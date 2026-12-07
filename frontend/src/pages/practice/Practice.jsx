@@ -234,7 +234,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요. 거울 화면처럼 따라 하면 됩니다. 수형 안내는 참고용입니다.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
-      <p>문장을 처음부터 끝까지 표현하세요. 목표 수어가 3회 연속 인식되면 자동으로 통과합니다. 동작을 세 번 반복할 필요는 없습니다.</p>
+      <p>첫 단어가 확인되면 다음 단어를 이어서 표현해 주세요. 두 단어가 순서대로 확인되면 통과해요.</p>
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
     </> : evaluationKind !== 'word' && <p>동작이 확인되면 자동으로 통과해요. 한 번에 최대 30초 동안 연습할 수 있어요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
