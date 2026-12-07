@@ -1,4 +1,4 @@
-vi.mock('../src/lib/live-landmarker', () => ({ createLiveLandmarker: vi.fn(async () => ({ close: vi.fn() })), clearStaleOverlay: vi.fn() }));
+vi.mock('../src/lib/live-landmarker', () => ({ createLiveLandmarker: vi.fn(async () => ({ close: vi.fn() })), clearStaleOverlay: vi.fn(), isFreshOverlay: vi.fn(()=>true), startVideoFrameLoop: vi.fn(()=>vi.fn()) }));
 import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Dictionary from '../src/pages/dictionary/Dictionary.jsx';

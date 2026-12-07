@@ -56,9 +56,10 @@ export function landmarkFrame(result, timestamp) {
 
 export function drawLandmarks(canvas, video, frame) {
   if (!canvas) return;
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+  if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+  if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
   const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
   const displayX = x => (frame.schema === 'mediapipe-hands-mirror-v1' ? 1 - x : x) * canvas.width;
   const groups = [
     [frame.left_hand, HandLandmarker.HAND_CONNECTIONS, '#ffcb61'],

@@ -45,7 +45,51 @@ export async function createLiveLandmarker({ body = false, mirror = false } = {}
 }
 
 export function clearStaleOverlay(canvas, lastDrawnAt, now) {
-  if (canvas && now - lastDrawnAt > 200) {
+  if (canvas && now - lastDrawnAt > MAX_OVERLAY_AGE_MS) {
     canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
   }
+}
+
+// 수신 시점이 오래된 좌표를 현재 손 위치처럼 표시하지 않는다.
+export const MAX_OVERLAY_AGE_MS = 90;
+export function isFreshOverlay(capturedAt, now) {
+  return Number.isFinite(capturedAt) && now >= capturedAt && now - capturedAt <= MAX_OVERLAY_AGE_MS;
+}
+
+// 영상 프레임 도착에 맞춰 처리한다. 느린 추론 중 들어온 프레임은 큐에 쌓지 않는다.
+export function startVideoFrameLoop(video, processFrame, { onTick = () => {}, onError = () => {} } = {}) {
+  let stopped = false, busy = false, frameHandle, paintHandle, lastVideoTime = -1;
+  const nativeVideoFrames = typeof video.requestVideoFrameCallback === 'function';
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (nativeVideoFrames) video.cancelVideoFrameCallback(frameHandle);
+    else cancelAnimationFrame(frameHandle);
+    cancelAnimationFrame(paintHandle);
+  };
+  const schedule = () => {
+    frameHandle = nativeVideoFrames ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick);
+  };
+  const tick = () => {
+    if (stopped) return;
+    schedule();
+    if (busy || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime;
+    busy = true;
+    const capturedAt = performance.now();
+    void (async () => {
+      try { await processFrame(capturedAt); }
+      catch (error) { stop(); onError(error); }
+      finally { busy = false; }
+    })();
+  };
+  const paint = () => {
+    if (stopped) return;
+    try { onTick(performance.now()); }
+    catch (error) { stop(); onError(error); return; }
+    paintHandle = requestAnimationFrame(paint);
+  };
+  schedule();
+  paintHandle = requestAnimationFrame(paint);
+  return stop;
 }

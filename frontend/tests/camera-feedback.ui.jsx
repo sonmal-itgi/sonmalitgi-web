@@ -1,7 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {SignEvaluation} from '../src/pages/practice/Practice.jsx';
-vi.mock('../src/lib/live-landmarker',()=>({createLiveLandmarker:vi.fn(async()=>({close:vi.fn()})),clearStaleOverlay:vi.fn()}));
+vi.mock('../src/lib/live-landmarker',()=>({createLiveLandmarker:vi.fn(async()=>({close:vi.fn()})),clearStaleOverlay:vi.fn(),isFreshOverlay:vi.fn(()=>true),startVideoFrameLoop:vi.fn(()=>vi.fn())}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('shows corrections only inside the camera and hides them on loss of tracking or evaluation end',async()=>{
  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});

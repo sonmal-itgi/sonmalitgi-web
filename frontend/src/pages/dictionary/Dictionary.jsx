@@ -1,5 +1,5 @@
 import { recognitionError, signLabel } from '../../lib/recognition-copy.js';
-import { createLiveLandmarker, clearStaleOverlay } from '../../lib/live-landmarker';
+import { createLiveLandmarker, clearStaleOverlay, isFreshOverlay, startVideoFrameLoop } from '../../lib/live-landmarker';
 import { useEffect, useRef, useState } from 'react';
 import { landmarkFrame, drawLandmarks } from '../../lib/mediapipe';
 import { lessons } from '../../data/curriculum';
@@ -27,6 +27,7 @@ export default function Dictionary() {
   function cleanup(s) {
     if (!s || s.closed) return;
     s.closed = true;
+    s.stopFrameLoop?.();
     clearTimeout(s.timer);
     clearTimeout(s.watchdog);
     s.ws?.close();
@@ -76,19 +77,17 @@ export default function Dictionary() {
       s.landmarker = landmarker;
       const ws = s.ws = new WebSocket(scope === 'intermediate' ? intermediateEndpoint : wordEndpoint);
       watch();
-      const capture = async () => {
+      const capture = async now => {
         if (s.closed) return;
-        s.timer = setTimeout(capture, 33);
         clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, performance.now());
         const v = video.current;
         if (!v?.videoWidth || v.readyState < 2 || s.lastVideoTime === v.currentTime) return;
         try {
-          const now = performance.now();
           s.lastVideoTime = v.currentTime;
           const detection = await landmarker.detectForVideo(v, now);
           if (s.closed || !detection) return;
           const frame = landmarkFrame(detection, now);
-          if (performance.now() - now <= 200) {
+          if (isFreshOverlay(now, performance.now())) {
             drawLandmarks(overlay.current, v, frame);
             s.lastDrawnAt = now;
           }
@@ -107,7 +106,10 @@ export default function Dictionary() {
         if (msg.type === 'ready') {
           setSupported(msg.supported_ids);
           setStatus('양손이 보이도록 수어를 표현해 주세요.');
-          capture();
+          s.stopFrameLoop = startVideoFrameLoop(video.current, capture, {
+            onTick: now => clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, now),
+            onError: () => fail('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'),
+          });
         } else if (msg.type === 'ack') s.inFlight = Math.max(0, s.inFlight - 1);
         else if (msg.type === 'prediction') {
           setResult(msg.stable && msg.predicted_id ? msg : null);

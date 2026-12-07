@@ -3,7 +3,7 @@ import { evaluationCopy, recognitionError, signLabel } from '../../lib/recogniti
 import { createPostureFeedback } from '../../lib/posture-feedback.js';
 import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
-import { clearStaleOverlay } from '../../lib/live-landmarker';
+import { clearStaleOverlay, isFreshOverlay, startVideoFrameLoop } from '../../lib/live-landmarker';
 import { prepareSessionLandmarker, canSendLandmarks } from '../../lib/landmark-session.js';
 import { createCaptureFeedback } from '../../lib/capture-feedback';
 import { landmarkFrame, drawLandmarks } from '../../lib/mediapipe';
@@ -37,6 +37,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   function cleanup(s) {
     if (!s || s.closed) return;
     s.closed = true;
+    s.stopFrameLoop?.();
     s.landmarker?.close();
     overlay.current?.getContext('2d')?.clearRect(0, 0, overlay.current.width, overlay.current.height);
     clearTimeout(s.timer);
@@ -66,6 +67,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       return;
     }
     s.stopping = true;
+    s.stopFrameLoop?.();
     clearInterval(s.feedbackTimer);
     s.postureFeedback?.clear();
     setCaptureFeedback(null);
@@ -118,21 +120,19 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
         cleanup(s);
         setStatus('연결에 시간이 걸리고 있어요. 잠시 후 다시 시작해 주세요.');
       }, 10000);
-      const capture = async () => {
+      const capture = async timestamp => {
         if (s.closed || s.stopping || ws.readyState !== WebSocket.OPEN) return;
         clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, performance.now());
         const v = video.current;
-        s.timer = setTimeout(capture, 33);
         if (!v?.videoWidth || v.readyState < 2 || s.lastVideoTime === v.currentTime) return;
         try {
-          const timestamp = performance.now();
           s.lastVideoTime = v.currentTime;
           const detection = await s.landmarker.detectForVideo(v, timestamp);
           if (s.closed || s.stopping || !detection) return;
           const frame = landmarkFrame(detection, timestamp);
           frame.image_width = v.videoWidth;
           frame.image_height = v.videoHeight;
-          if (performance.now() - timestamp <= 200) {
+          if (isFreshOverlay(timestamp, performance.now())) {
             drawLandmarks(overlay.current, v, frame);
             s.lastDrawnAt = timestamp;
           }
@@ -173,7 +173,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           s.serverRevision = msg.server_revision;
           setStatus('준비됐어요. 화면을 보며 수어를 표현해 주세요.');
           s.deadline = setTimeout(() => stop('time_limit'), evaluationKind === 'word' ? 20000 : 29000);
-          capture();
+          s.stopFrameLoop = startVideoFrameLoop(video.current, capture, {
+            onTick: now => clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, now),
+            onError: () => { cleanup(s); setStatus('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'); },
+          });
         } else if (msg.type === 'ack') {
           s.inFlight = Math.max(0, s.inFlight - 1);
           if (!s.stopping && s.inFlight === 0) clearTimeout(s.watchdog);

@@ -2,7 +2,7 @@ import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen} from '@testing-library/react';
 import {SignEvaluation} from '../src/pages/practice/Practice.jsx';
 import {createLiveLandmarker} from '../src/lib/live-landmarker.js';
-vi.mock('../src/lib/live-landmarker.js',()=>({createLiveLandmarker:vi.fn(),clearStaleOverlay:vi.fn()}));
+vi.mock('../src/lib/live-landmarker.js',()=>({createLiveLandmarker:vi.fn(),clearStaleOverlay:vi.fn(),isFreshOverlay:vi.fn(()=>true),startVideoFrameLoop:vi.fn(()=>vi.fn())}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 it('prepares the model while camera permission is pending and releases both on unmount',async()=>{
  let cameraReady,modelReady;

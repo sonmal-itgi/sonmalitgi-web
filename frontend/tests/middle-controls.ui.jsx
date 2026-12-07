@@ -1,7 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {SignEvaluation} from '../src/pages/practice/Practice.jsx';
-vi.mock('../src/lib/live-landmarker',()=>({createLiveLandmarker:vi.fn(async()=>({close:vi.fn()})),clearStaleOverlay:vi.fn()}));
+vi.mock('../src/lib/live-landmarker',()=>({createLiveLandmarker:vi.fn(async()=>({close:vi.fn()})),clearStaleOverlay:vi.fn(),isFreshOverlay:vi.fn(()=>true),startVideoFrameLoop:vi.fn(()=>vi.fn())}));
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it.each(['WORD1290','WORD1201','WORD1589','WORD1191','WORD1185','WORD1342','WORD1343','WORD1345','WORD1149','WORD1295','WORD1274'])('uses identical next-performance controls for %s',async targetId=>{
  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});
