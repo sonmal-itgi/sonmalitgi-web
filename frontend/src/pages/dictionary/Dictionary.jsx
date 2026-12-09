@@ -137,6 +137,5 @@ export default function Dictionary() {
         <p className="dictionary-note">거울 모드입니다. {config.guidance} 다른 표현으로 바꿀 때는 손을 잠시 내렸다가 표현해 주세요.</p>
       </div>
     </section>
-    <p className="dictionary-footnote">위에 안내된 단어를 표현해 주세요. 다른 표현으로 인식될 수 있으니 결과를 함께 확인해 주세요. 카메라 영상은 서버로 보내지 않습니다.</p>
   </main>;
 }
