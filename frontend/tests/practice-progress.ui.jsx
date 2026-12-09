@@ -72,3 +72,12 @@ it('emphasizes the completed expression and removes instructions to keep holding
  expect(screen.queryByText(/같은 표현을 잠시 유지/)).toBeNull();
  expect(screen.queryByText(/인식한 표현:/)).toBeNull();
 });
+
+it.each([false,true])('shows separate advanced performances, not overlapping model confirmations (waiting=%s)',waiting=>{
+ render(<SignEvaluation evaluationKind="sentence" targetId="SEN0012" word="가다/빨리" initialResult={{type:'prediction',result:'RETRY',count_mode:'performances',repetition_target:'가다',success_count:1,success_required:3,waiting_for_reset:waiting,stable_count:3,stable_required:3}} />);
+ expect(screen.getByText('1/3')).toBeTruthy();
+ expect(screen.getByRole('progressbar',{name:'목표 단어 수행 횟수'}).value).toBe(1);
+ expect(screen.queryByRole('progressbar',{name:'목표 수어 연속 인식'})).toBeNull();
+ expect(screen.queryByText(/같은 표현을 잠시 유지/)).toBeNull();
+ expect(screen.getByText(waiting?'손이 보이도록 화면 아래로 잠시 내려 주세요.':'손을 올리고 다시 표현해 주세요.')).toBeTruthy();
+});

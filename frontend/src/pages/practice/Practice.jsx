@@ -172,7 +172,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           s.ready = true;
           s.serverRevision = msg.server_revision;
           setStatus('준비됐어요. 화면을 보며 수어를 표현해 주세요.');
-          s.deadline = setTimeout(() => stop('time_limit'), evaluationKind === 'word' ? 20000 : 29000);
+          s.deadline = setTimeout(() => stop('time_limit'), evaluationKind === 'sentence' && msg.repetition_required ? 89000 : evaluationKind === 'word' ? 20000 : 29000);
           s.stopFrameLoop = startVideoFrameLoop(video.current, capture, {
             onTick: now => clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, now),
             onError: () => { cleanup(s); setStatus('손의 움직임을 확인하지 못했어요. 다시 시작해 주세요.'); },
@@ -234,7 +234,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
-      <p>첫 단어가 확인되면 다음 단어를 이어서 표현해 주세요. 두 단어가 순서대로 확인되면 통과해요.</p>
+      <p>각 단어를 3번씩 표현해 주세요. 한 번 인정되면 손이 보이도록 화면 아래로 잠시 내려 주세요.</p>
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
     </> : !['word', 'beginner'].includes(evaluationKind) && <p>동작이 확인되면 자동으로 통과해요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
@@ -256,12 +256,17 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <span className="evaluation-success-mark" aria-hidden="true">✓</span>
             <p className={`evaluation-success-expression${/^\d+$/.test(completedExpression) ? " is-number" : ""}`}>{completedExpression}</p>
           </div>}
-          {['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
+          {result.count_mode !== 'performances' && ['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
               <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · 동작 확인 <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
             </div>
           )}
+          {evaluationKind === 'sentence' && result.count_mode === 'performances' && <div className="recognition-progress">
+            <p>{signLabel(result.repetition_target, expressionById, '목표 표현')} · 수행 횟수 <strong>{result.success_count}/{result.success_required}</strong></p>
+            <progress aria-label="목표 단어 수행 횟수" value={result.success_count} max={result.success_required} />
+            {!passed && <small>{result.waiting_for_reset ? '손이 보이도록 화면 아래로 잠시 내려 주세요.' : '손을 올리고 다시 표현해 주세요.'}</small>}
+          </div>}
           {evaluationKind === 'word' && <div className="recognition-progress">
             <p>성공한 횟수 <strong>{result.success_count ?? 0}/{result.success_required ?? 2}</strong></p>
             <progress aria-label="목표 수어 누적 인식" value={result.success_count ?? 0} max={result.success_required ?? 2} />
