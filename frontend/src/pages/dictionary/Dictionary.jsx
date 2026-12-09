@@ -13,7 +13,6 @@ export default function Dictionary() {
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('시작을 누르고 카메라 앞에서 수어를 표현해 주세요.');
   const [result, setResult] = useState(null);
-  const [supported, setSupported] = useState(null);
 
   function cleanup(s) {
     if (!s || s.closed) return;
@@ -44,7 +43,7 @@ export default function Dictionary() {
     if (session.current) return;
     const s = { closed: false, inFlight: 0, lastSent: -Infinity };
     session.current = s;
-    setActive(true); setResult(null); setSupported(null);
+    setActive(true); setResult(null);
     setStatus('카메라를 준비하고 있어요…');
     const fail = message => {
       if (s.closed) return;
@@ -96,7 +95,6 @@ export default function Dictionary() {
         let msg;
         try { msg = JSON.parse(event.data); } catch { fail('서버 응답을 읽지 못했어요.'); return; }
         if (msg.type === 'ready') {
-          setSupported(msg.supported_ids);
           setStatus(config.guidance);
           s.stopFrameLoop = startVideoFrameLoop(video.current, capture, {
             onTick: now => clearStaleOverlay(overlay.current, s.lastDrawnAt ?? -Infinity, now),
@@ -124,7 +122,6 @@ export default function Dictionary() {
     <div className="dictionary-toolbar">
       <button type="button" onClick={active ? stop : start}>{active ? '인식 종료' : '카메라로 시작'}</button>
     </div>
-    <p className="dictionary-supported">인식 가능: {(supported || config.ids).map(id => signLabel(id, names)).filter(Boolean).join(' · ')}</p>
     <section className="dictionary-preview" aria-label="실시간 수어 인식">
       <div className="dictionary-camera-preview">
         <video ref={video} muted playsInline aria-label="거울 모드 카메라" />

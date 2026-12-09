@@ -52,7 +52,7 @@ it('uses only the advanced model without a level selector',async()=>{
  render(<Dictionary />);
  expect(screen.queryByRole('combobox')).toBeNull();
  expect(screen.queryByText('인식 범위')).toBeNull();
- expect(screen.getByText('인식 가능: 운전 · 천천히 · 빨리')).toBeTruthy();
+ expect(screen.queryByText(/인식 가능:/)).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'카메라로 시작'}));
  await waitFor(()=>expect(socket).toBeTruthy());
  expect(createLiveLandmarker).toHaveBeenLastCalledWith({body:false,mirror:false});

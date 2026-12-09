@@ -231,12 +231,12 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   return <section className={`ai-practice${embedded ? " ai-practice-embedded" : ""}`} aria-label="수어 평가">
     <h2>{word ? `‘${word}’ 수어 평가` : "수어 연습"}</h2>
     {unsupportedBeginner && <p className="notice">숫자 1~12를 평가할 수 있어요. 인원 수 표현의 평가는 준비 중입니다.</p>}
-    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요. 거울 화면처럼 따라 하면 됩니다. 수형 안내는 참고용입니다.</p>}
+    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
       <p>첫 단어가 확인되면 다음 단어를 이어서 표현해 주세요. 두 단어가 순서대로 확인되면 통과해요.</p>
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
-    </> : evaluationKind !== 'word' && <p>동작이 확인되면 자동으로 통과해요. 한 번에 최대 30초 동안 연습할 수 있어요.</p>}
+    </> : !['word', 'beginner'].includes(evaluationKind) && <p>동작이 확인되면 자동으로 통과해요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
     {!target && <p className="notice">이 표현의 평가는 아직 준비 중이에요.</p>}
     <div className="evaluation-layout">
