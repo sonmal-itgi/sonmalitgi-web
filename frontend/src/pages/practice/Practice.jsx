@@ -232,9 +232,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   const completedExpression = word || predictedWord || signLabel(target, expressionById, '목표 표현');
 
   return <section className={`ai-practice${embedded ? " ai-practice-embedded" : ""}`} aria-label="수어 평가">
-    {evaluationKind !== 'sentence' && <h2>{word ? `‘${word}’ 수어 평가` : "수어 연습"}</h2>}
+    {!['sentence', 'beginner'].includes(evaluationKind) && <h2>{word ? `‘${word}’ 수어 평가` : "수어 연습"}</h2>}
     {unsupportedBeginner && <p className="notice">숫자 1~12를 평가할 수 있어요. 인원 수 표현의 평가는 준비 중입니다.</p>}
-    {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {!['word', 'beginner', 'sentence'].includes(evaluationKind) && <p>동작이 확인되면 자동으로 통과해요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
