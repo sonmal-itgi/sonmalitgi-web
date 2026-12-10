@@ -228,8 +228,6 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
 
   const predictedWord = signLabel(result?.predicted_id, expressionById);
   const copy = evaluationCopy(result);
-  const finalCorrection = evaluationKind === 'beginner' && result?.type === 'final'
-    && result.posture?.status === 'correction_needed' ? result.posture.feedback?.[0] : null;
   const passed = result?.type === 'final' && result.result === 'PASS';
   const completedExpression = word || predictedWord || signLabel(target, expressionById, '목표 표현');
 
@@ -283,10 +281,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <small>연습 결과를 파일로 보관할 수 있어요.</small>
           </div>}
           {evaluationKind !== 'word' && copy.message && <p className="evaluation-message">{copy.message}</p>}
-          {finalCorrection && <div className="evaluation-correction" role="note">
-            <p className="evaluation-correction-label">수형 피드백</p>
-            <p>{finalCorrection}</p>
-          </div>}
+
           {evaluationKind !== 'word' && result.recognized_words?.length > 0 && (
             <p>인식한 순서 · {result.recognized_words.map(value => signLabel(value, expressionById)).filter(Boolean).join(' → ')}</p>
           )}

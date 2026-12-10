@@ -94,10 +94,10 @@ it.each([0,1,2,3])('shows complete sentence repetitions %i/3 without word-confir
  if(count<3)expect(screen.getByText('운전')).toBeTruthy();
 });
 
-it('preserves final beginner corrections after the camera closes',()=>{
+it('does not retain correction feedback after the camera closes',()=>{
  render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" word="7" initialResult={{type:'final',result:'PASS',posture:{status:'correction_needed',feedback:['약지 손가락을 더 펴세요.']}}} />);
- expect(screen.getByRole('note').textContent).toContain('약지 손가락을 더 펴세요.');
- expect(screen.getByText('수형 피드백')).toBeTruthy();
+ expect(screen.queryByRole('note')).toBeNull();
+ expect(screen.queryByText('수형 피드백')).toBeNull();
 });
 it('does not show a final feedback panel for a normal handshape',()=>{
  render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" initialResult={{type:'final',result:'PASS',posture:{status:'within_reference',feedback:['교정 사항이 없습니다.']}}} />);
@@ -105,7 +105,7 @@ it('does not show a final feedback panel for a normal handshape',()=>{
  expect(screen.queryByText('교정 사항이 없습니다.')).toBeNull();
 });
 
-it('shows live correction over the camera and keeps final correction in the result',async()=>{
+it('shows live correction over the camera and clears it when evaluation ends',async()=>{
  Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});
  vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();
  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({clearRect:vi.fn()});
@@ -120,5 +120,5 @@ it('shows live correction over the camera and keeps final correction in the resu
  expect(container.querySelector('.camera-feedback').textContent).toBe('약지 손가락을 더 펴세요.');
  act(()=>socket.onmessage({data:JSON.stringify({...result,type:'final',result:'PASS'})}));
  expect(container.querySelector('.camera-feedback')).toBeNull();
- expect(screen.getByRole('note').textContent).toContain('약지 손가락을 더 펴세요.');
+ expect(screen.queryByRole('note')).toBeNull();
 });
