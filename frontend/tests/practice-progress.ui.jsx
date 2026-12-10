@@ -79,5 +79,6 @@ it('uses automatic advanced confirmation without a next-performance button',()=>
  expect(screen.getByText('2/3')).toBeTruthy();
  expect(screen.getByText(/인식 확인/)).toBeTruthy();
  expect(screen.queryByText(/수행 횟수/)).toBeNull();
- expect(screen.getByText('각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.')).toBeTruthy();
+ expect(screen.queryByText('각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.')).toBeNull();
+ expect(screen.queryByText(/학습 데이터 출처/)).toBeNull();
 });
