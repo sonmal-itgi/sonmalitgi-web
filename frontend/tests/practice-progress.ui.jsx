@@ -1,7 +1,9 @@
-import { afterEach, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SignEvaluation } from '../src/pages/practice/Practice.jsx';
-afterEach(cleanup);
+vi.mock('../src/lib/landmark-session.js',()=>({prepareSessionLandmarker:vi.fn(async s=>{s.landmarker={close:vi.fn()};return s.landmarker;}),canSendLandmarks:vi.fn(()=>false)}));
+vi.mock('../src/lib/live-landmarker',()=>({startVideoFrameLoop:vi.fn(()=>vi.fn()),clearStaleOverlay:vi.fn(),isFreshOverlay:vi.fn(()=>true)}));
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it.each([0, 1, 2, 3])('shows server-confirmed consecutive progress %i/3', count => {
   render(<SignEvaluation evaluationKind="sentence" targetId="SEN0009" word="운전/천천히" initialResult={{ type: 'prediction', result: count === 3 ? 'PASS' : 'RETRY', stable_count: count, stable_required: 3, stable_target: '운전', confidence: .95 }} />);
   expect(screen.getByText(`${count}/3`)).toBeTruthy();
@@ -90,4 +92,33 @@ it.each([0,1,2,3])('shows complete sentence repetitions %i/3 without word-confir
  expect(screen.queryByRole('progressbar',{name:'목표 수어 연속 인식'})).toBeNull();
  expect(screen.queryByRole('button',{name:'다음 동작 시작'})).toBeNull();
  if(count<3)expect(screen.getByText('운전')).toBeTruthy();
+});
+
+it('preserves final beginner corrections after the camera closes',()=>{
+ render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" word="7" initialResult={{type:'final',result:'PASS',posture:{status:'correction_needed',feedback:['약지 손가락을 더 펴세요.']}}} />);
+ expect(screen.getByRole('note').textContent).toContain('약지 손가락을 더 펴세요.');
+ expect(screen.getByText('수형 피드백')).toBeTruthy();
+});
+it('does not show a final feedback panel for a normal handshape',()=>{
+ render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" initialResult={{type:'final',result:'PASS',posture:{status:'within_reference',feedback:['교정 사항이 없습니다.']}}} />);
+ expect(screen.queryByText('수형 피드백')).toBeNull();
+ expect(screen.queryByText('교정 사항이 없습니다.')).toBeNull();
+});
+
+it('shows live correction over the camera and keeps final correction in the result',async()=>{
+ Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:vi.fn(async()=>({getTracks:()=>[{stop:vi.fn()}]}))}});
+ vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();
+ vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({clearRect:vi.fn()});
+ let socket;class Socket{static OPEN=1;constructor(){socket=this;this.readyState=1;this.send=vi.fn();this.close=vi.fn();}}
+ vi.stubGlobal('WebSocket',Socket);
+ const {container}=render(<SignEvaluation evaluationKind="beginner" targetId="FS0807" word="7" />);
+ fireEvent.click(screen.getByRole('button',{name:'평가 시작'}));
+ await waitFor(()=>expect(socket).toBeTruthy());
+ act(()=>socket.onopen());act(()=>socket.onmessage({data:JSON.stringify({type:'ready',model_mode:'test'})}));
+ const result={result:'RETRY',posture:{status:'correction_needed',feedback:['약지 손가락을 더 펴세요.']}};
+ act(()=>socket.onmessage({data:JSON.stringify({...result,type:'prediction'})}));
+ expect(container.querySelector('.camera-feedback').textContent).toBe('약지 손가락을 더 펴세요.');
+ act(()=>socket.onmessage({data:JSON.stringify({...result,type:'final',result:'PASS'})}));
+ expect(container.querySelector('.camera-feedback')).toBeNull();
+ expect(screen.getByRole('note').textContent).toContain('약지 손가락을 더 펴세요.');
 });
