@@ -10,7 +10,6 @@
 .dictionary-badge { display:inline-block; padding:6px 12px; border-radius:20px; font-size:12px; font-weight:600; background:#edf3ea; color:#397252; }
 .dictionary-intro h2 { margin:20px 0 16px; font-size:30px; line-height:1.5; letter-spacing:-1px; word-break:keep-all; }
 .dictionary-intro p { color:#64756b; line-height:1.9; font-size:14px; word-break:keep-all; }
-.dictionary-intro .dictionary-note { font-size:12px; margin-top:24px; }
 @media(max-width:800px) { .dictionary-page { width:calc(100% - 48px); } .dictionary-intro { padding:28px; } .dictionary-intro h2 { font-size:26px; } }
 @media(max-width:640px) { .dictionary-page { width:calc(100% - 40px); padding:32px 0 48px; } .dictionary-heading h1 { font-size:34px; } .dictionary-heading > p:last-child { font-size:14px; } .dictionary-preview { grid-template-columns:1fr; margin-top:28px; } .dictionary-camera-preview { min-height:220px; } .dictionary-intro { padding:28px; } }
 .dictionary-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:28px; font-size:14px; }

@@ -134,7 +134,6 @@ export default function Dictionary() {
           <h2>{result ? signLabel(result.predicted_id, names, '표현을 다시 확인해 주세요') : '어떤 단어일까요?'}</h2>
         </div>
         <p role="status">{status}</p>
-        <p className="dictionary-note">거울 모드입니다. {config.guidance} 다른 표현으로 바꿀 때는 손을 잠시 내렸다가 표현해 주세요.</p>
       </div>
     </section>
   </main>;
