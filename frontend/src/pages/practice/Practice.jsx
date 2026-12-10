@@ -236,7 +236,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     {evaluationKind === 'beginner' && !unsupportedBeginner && <p className="notice">오른손으로 숫자를 표현해 주세요.</p>}
     {evaluationKind === 'word' && <p className="notice">어깨와 양손이 화면에 보이도록 해 주세요.</p>}
     {evaluationKind === 'sentence' ? <>
-      <p>각 단어를 3번씩 표현해 주세요. 한 번 인정되면 손을 잠시 내리거나 ‘다음 동작 시작’을 눌러 주세요.</p>
+      <p>각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.</p>
       <p className="notice">학습 데이터 출처는 <a href="https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=103" target="_blank" rel="noreferrer">AI Hub 수어 영상</a>입니다.</p>
     </> : !['word', 'beginner'].includes(evaluationKind) && <p>동작이 확인되면 자동으로 통과해요.</p>}
     {evaluationKind === 'word' && <p>2회 인정되면 통과해요. 한 번 인정되면 ‘다음 동작 시작’을 눌러 주세요. (최대 20초)</p>}
@@ -260,15 +260,10 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           </div>}
           {result.count_mode !== 'performances' && ['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
-              <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · 동작 확인 <strong>{result.stable_count}/{result.stable_required}</strong></p>
+              <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · {evaluationKind === 'sentence' ? '인식 확인' : '동작 확인'} <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
             </div>
           )}
-          {evaluationKind === 'sentence' && result.count_mode === 'performances' && <div className="recognition-progress">
-            <p>{signLabel(result.repetition_target, expressionById, '목표 표현')} · 수행 횟수 <strong>{result.success_count}/{result.success_required}</strong></p>
-            <progress aria-label="목표 단어 수행 횟수" value={result.success_count} max={result.success_required} />
-            {!passed && <small>{result.preparation_stage === 'raise' ? '준비됐어요. 손을 올려 다시 표현해 주세요.' : result.waiting_for_reset ? '손을 잠시 내리거나 ‘다음 동작 시작’을 눌러 주세요.' : '다시 표현해 주세요.'}</small>}
-          </div>}
           {evaluationKind === 'word' && <div className="recognition-progress">
             <p>성공한 횟수 <strong>{result.success_count ?? 0}/{result.success_required ?? 2}</strong></p>
             <progress aria-label="목표 수어 누적 인식" value={result.success_count ?? 0} max={result.success_required ?? 2} />
@@ -297,7 +292,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     </div>
     <div className="buttons">
       <button onClick={start} disabled={active || !target.trim() || unsupportedBeginner}>평가 시작</button>
-      {(evaluationKind === 'word' || evaluationKind === 'sentence') && <button
+      {evaluationKind === 'word' && <button
         disabled={!active || !result?.waiting_for_reset || preparingNext}
         onClick={() => {
           const s = session.current;

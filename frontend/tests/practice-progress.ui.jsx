@@ -73,17 +73,11 @@ it('emphasizes the completed expression and removes instructions to keep holding
  expect(screen.queryByText(/인식한 표현:/)).toBeNull();
 });
 
-it.each([false,true])('shows separate advanced performances, not overlapping model confirmations (waiting=%s)',waiting=>{
- render(<SignEvaluation evaluationKind="sentence" targetId="SEN0012" word="가다/빨리" initialResult={{type:'prediction',result:'RETRY',count_mode:'performances',repetition_target:'가다',success_count:1,success_required:3,waiting_for_reset:waiting,stable_count:3,stable_required:3}} />);
- expect(screen.getByText('1/3')).toBeTruthy();
- expect(screen.getByRole('progressbar',{name:'목표 단어 수행 횟수'}).value).toBe(1);
- expect(screen.queryByRole('progressbar',{name:'목표 수어 연속 인식'})).toBeNull();
- expect(screen.queryByText(/같은 표현을 잠시 유지/)).toBeNull();
- expect(screen.getByText(waiting?'손을 잠시 내리거나 ‘다음 동작 시작’을 눌러 주세요.':'다시 표현해 주세요.')).toBeTruthy();
-});
-
-it('provides an explicit next-performance button for advanced practice',()=>{
- render(<SignEvaluation evaluationKind="sentence" targetId="SEN0012" initialResult={{type:'prediction',result:'RETRY',count_mode:'performances',success_count:1,success_required:3,waiting_for_reset:true}} />);
- expect(screen.getByRole('button',{name:'다음 동작 시작'})).toBeTruthy();
- expect(screen.getByText('1/3')).toBeTruthy();
+it('uses automatic advanced confirmation without a next-performance button',()=>{
+ render(<SignEvaluation evaluationKind="sentence" targetId="SEN0012" initialResult={{type:'prediction',result:'RETRY',stable_target:'가다',stable_count:2,stable_required:3}} />);
+ expect(screen.queryByRole('button',{name:'다음 동작 시작'})).toBeNull();
+ expect(screen.getByText('2/3')).toBeTruthy();
+ expect(screen.getByText(/인식 확인/)).toBeTruthy();
+ expect(screen.queryByText(/수행 횟수/)).toBeNull();
+ expect(screen.getByText('각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.')).toBeTruthy();
 });
