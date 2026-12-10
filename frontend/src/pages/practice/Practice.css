@@ -108,3 +108,9 @@
   .evaluation-success { gap: 14px; }
   .ai-practice .evaluation-success-expression.is-number { font-size: 56px; }
 }
+
+/* 현재 확인 중인 고급 단어를 횟수 안내보다 먼저 읽도록 강조한다. */
+.ai-practice .recognition-progress .recognition-target {
+  display: inline-block; font-size: clamp(30px, 3vw, 40px); font-weight: 750;
+  line-height: 1.3; letter-spacing: -.8px; color: #254d35; margin-right: 4px;
+}

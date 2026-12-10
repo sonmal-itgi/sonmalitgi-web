@@ -257,7 +257,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           </div>}
           {result.count_mode !== 'performances' && ['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
-              <p>{signLabel(result.stable_target, expressionById, word || '목표 표현')} · {evaluationKind === 'sentence' ? '인식 확인' : '동작 확인'} <strong>{result.stable_count}/{result.stable_required}</strong></p>
+              <p><span className={evaluationKind === 'sentence' ? 'recognition-target' : undefined}>{signLabel(result.stable_target, expressionById, word || '목표 표현')}</span> · {evaluationKind === 'sentence' ? '인식 확인' : '동작 확인'} <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
             </div>
           )}
