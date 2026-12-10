@@ -92,7 +92,7 @@ export default function ExpressionStep({ levelId, expression, index, total, phas
   }
 
   return <div className="expression-card">
-    <div className="expression-info"><p className="expression-label">{phase === 'video' ? '영상' : '평가'} {index + 1} / {total}</p><h2>{expression.word}</h2><p className="expression-description">{phase === 'evaluation' && evaluationKind === 'sentence' ? '각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.' : expression.description}</p></div>
+    <div className="expression-info"><p className="expression-label">{phase === 'video' ? '영상' : '평가'} {index + 1} / {total}</p><h2>{expression.word}</h2><p className="expression-description">{phase === 'evaluation' && evaluationKind === 'sentence' ? '단어를 순서대로 표현해 문장을 3번 완성해 주세요.' : expression.description}</p></div>
     {modelNotice && <p className="evaluation-notice" role="note">{modelNotice}</p>}
     {phase === 'video' ? <>
       {unavailableWord && <p className="evaluation-notice">

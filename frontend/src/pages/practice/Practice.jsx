@@ -191,7 +191,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           if (evaluationKind === 'beginner') {
             setPostureFeedback(s.postureFeedback.update(msg.posture, performance.now()));
           }
-          if (msg.recognized_words?.includes('운전')) s.needsBothHands = false;
+          if (msg.count_mode === 'sentences') s.needsBothHands = msg.stable_target === '운전';
+          else if (msg.recognized_words?.includes('운전')) s.needsBothHands = false;
           if (msg.type === 'final') {
             setStatus('평가 완료');
             // Spring Boot integration: send only a server-verifiable evaluation receipt.
@@ -255,12 +256,17 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
             <span className="evaluation-success-mark" aria-hidden="true">✓</span>
             <p className={`evaluation-success-expression${/^\d+$/.test(completedExpression) ? " is-number" : ""}`}>{completedExpression}</p>
           </div>}
-          {result.count_mode !== 'performances' && ['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
+          {!['performances', 'sentences'].includes(result.count_mode) && ['sentence', 'beginner'].includes(evaluationKind) && Number.isInteger(result.stable_count) && result.stable_required > 0 && (
             <div className="recognition-progress">
               <p><span className={evaluationKind === 'sentence' ? 'recognition-target' : undefined}>{signLabel(result.stable_target, expressionById, word || '목표 표현')}</span> · {evaluationKind === 'sentence' ? '인식 확인' : '동작 확인'} <strong>{result.stable_count}/{result.stable_required}</strong></p>
               <progress aria-label="목표 수어 연속 인식" value={result.stable_count} max={result.stable_required} />
             </div>
           )}
+          {evaluationKind === 'sentence' && result.count_mode === 'sentences' && <div className="recognition-progress">
+            {!passed && <p><span className="recognition-target">{signLabel(result.stable_target, expressionById, '목표 단어')}</span></p>}
+            <p>문장 완성 <strong>{result.sentence_count}/{result.sentence_required}</strong></p>
+            <progress aria-label="문장 완성 횟수" value={result.sentence_count} max={result.sentence_required} />
+          </div>}
           {evaluationKind === 'word' && <div className="recognition-progress">
             <p>성공한 횟수 <strong>{result.success_count ?? 0}/{result.success_required ?? 2}</strong></p>
             <progress aria-label="목표 수어 누적 인식" value={result.success_count ?? 0} max={result.success_required ?? 2} />

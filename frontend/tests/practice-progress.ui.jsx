@@ -82,3 +82,12 @@ it('uses automatic advanced confirmation without a next-performance button',()=>
  expect(screen.queryByText('각 단어를 한 번씩 이어서 표현해 주세요. 인식되면 자동으로 넘어가요.')).toBeNull();
  expect(screen.queryByText(/학습 데이터 출처/)).toBeNull();
 });
+
+it.each([0,1,2,3])('shows complete sentence repetitions %i/3 without word-confirmation counters',count=>{
+ render(<SignEvaluation evaluationKind="sentence" targetId="SEN0009" word="운전/천천히" initialResult={{type:count===3?'final':'prediction',result:count===3?'PASS':'RETRY',count_mode:'sentences',sentence_count:count,sentence_required:3,stable_target:'운전',stable_count:2,stable_required:3}} />);
+ expect(screen.getByText(`${count}/3`)).toBeTruthy();
+ expect(screen.getByRole('progressbar',{name:'문장 완성 횟수'}).value).toBe(count);
+ expect(screen.queryByRole('progressbar',{name:'목표 수어 연속 인식'})).toBeNull();
+ expect(screen.queryByRole('button',{name:'다음 동작 시작'})).toBeNull();
+ if(count<3)expect(screen.getByText('운전')).toBeTruthy();
+});
