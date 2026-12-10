@@ -115,3 +115,5 @@
   line-height: 1.3; letter-spacing: -.8px; color: #254d35; margin-right: 4px;
 }
 
+
+.camera-feedback.is-positive { background: rgba(35, 105, 69, .94); border-color: rgba(184, 229, 200, .65); }

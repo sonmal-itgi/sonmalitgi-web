@@ -115,6 +115,9 @@ it('shows live correction over the camera and clears it when evaluation ends',as
  fireEvent.click(screen.getByRole('button',{name:'평가 시작'}));
  await waitFor(()=>expect(socket).toBeTruthy());
  act(()=>socket.onopen());act(()=>socket.onmessage({data:JSON.stringify({type:'ready',model_mode:'test'})}));
+ const good={type:'prediction',result:'RETRY',predicted_id:'FS0807',stable_target:'FS0807',stable_count:1,posture:{status:'within_reference'}};
+ act(()=>socket.onmessage({data:JSON.stringify(good)}));
+ expect(container.querySelector('.camera-feedback.is-positive').textContent).toBe('좋아요! 동작을 잠시 유지해 주세요.');
  const result={result:'RETRY',posture:{status:'correction_needed',feedback:['약지 손가락을 더 펴세요.']}};
  act(()=>socket.onmessage({data:JSON.stringify({...result,type:'prediction'})}));
  expect(container.querySelector('.camera-feedback').textContent).toBe('약지 손가락을 더 펴세요.');

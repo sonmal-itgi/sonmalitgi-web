@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom';
 import { evaluationCopy, recognitionError, signLabel } from '../../lib/recognition-copy.js';
-import { createPostureFeedback } from '../../lib/posture-feedback.js';
+import { beginnerRecognitionFeedback, createPostureFeedback } from '../../lib/posture-feedback.js';
 import { evaluationTarget } from '../../lib/lessonEvaluation.js';
 import { resultCsv, terminationLabels } from '../../lib/evaluation-result.js';
 import { clearStaleOverlay, isFreshOverlay, startVideoFrameLoop } from '../../lib/live-landmarker';
@@ -26,6 +26,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
   const overlay = useRef(null);
   const [captureFeedback, setCaptureFeedback] = useState(null);
   const [postureFeedback, setPostureFeedback] = useState(null);
+  const [correctFeedback, setCorrectFeedback] = useState(null);
   const session = useRef(null);
   const [active, setActive] = useState(false);
   const [preparingNext, setPreparingNext] = useState(false);
@@ -54,6 +55,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       setPreparingNext(false);
       setCaptureFeedback(null);
       setPostureFeedback(null);
+      setCorrectFeedback(null);
     }
   }
   useEffect(() => () => cleanup(session.current), []);
@@ -72,6 +74,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     s.postureFeedback?.clear();
     setCaptureFeedback(null);
     setPostureFeedback(null);
+    setCorrectFeedback(null);
     clearTimeout(s.timer);
     clearTimeout(s.watchdog);
     s.stream?.getTracks().forEach(track => track.stop());
@@ -89,7 +92,12 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
     s.captureFeedback = createCaptureFeedback();
     s.postureFeedback = createPostureFeedback();
     setPostureFeedback(null);
-    s.feedbackTimer = setInterval(() => setPostureFeedback(s.postureFeedback.current(performance.now())), 100);
+    setCorrectFeedback(null);
+    s.feedbackTimer = setInterval(() => {
+      const now = performance.now();
+      setPostureFeedback(s.postureFeedback.current(now));
+      if (now - (s.lastBeginnerFeedbackAt ?? -Infinity) > 1500) setCorrectFeedback(null);
+    }, 100);
     s.needsBothHands = evaluationKind === 'sentence' && ['SEN0009', 'SEN0011'].includes(target);
     session.current = s;
     setCaptureFeedback(null);
@@ -139,6 +147,7 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           if (evaluationKind === 'beginner' && frame.right_hand.length !== 21) {
             s.postureFeedback.clear();
             setPostureFeedback(null);
+            setCorrectFeedback(null);
           }
           const guidance = s.captureFeedback(frame, s.needsBothHands && !s.waitingForRepetition, timestamp);
           if ((guidance?.id || null) !== s.feedbackId) {
@@ -190,6 +199,8 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
           setResult(msg);
           if (evaluationKind === 'beginner') {
             setPostureFeedback(s.postureFeedback.update(msg.posture, performance.now()));
+            s.lastBeginnerFeedbackAt = performance.now();
+            setCorrectFeedback(beginnerRecognitionFeedback(msg));
           }
           if (msg.count_mode === 'sentences') s.needsBothHands = msg.stable_target === '운전';
           else if (msg.recognized_words?.includes('운전')) s.needsBothHands = false;
@@ -242,9 +253,9 @@ export function SignEvaluation({ evaluationKind, targetId, word, embedded = fals
       <div className="landmark-preview">
         <video ref={video} autoPlay muted playsInline />
         <canvas ref={overlay} aria-hidden="true" />
-        {active && evaluationKind !== 'word' && (captureFeedback || postureFeedback) && (
-          <div className="camera-feedback" role="status" aria-live="polite" aria-atomic="true">
-            {captureFeedback?.message || postureFeedback?.message}
+        {active && evaluationKind !== 'word' && (captureFeedback || postureFeedback || correctFeedback) && (
+          <div className={`camera-feedback${!captureFeedback && !postureFeedback && correctFeedback ? ' is-positive' : ''}`} role="status" aria-live="polite" aria-atomic="true">
+            {captureFeedback?.message || postureFeedback?.message || correctFeedback?.message}
           </div>
         )}
       </div>
